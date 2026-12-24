@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Oil temperature alert</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Rajdhani:wght@600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#FCEE0A}a:hover{color:#00E5FF}
+a:focus-visible,button:focus-visible{outline:3px solid currentColor;outline-offset:-8px}
+.carbon{background-color:#0B0B0D;background-image:linear-gradient(27deg,#101012 5px,transparent 5px),linear-gradient(207deg,#101012 5px,transparent 5px),linear-gradient(27deg,#1E1E21 5px,transparent 5px),linear-gradient(207deg,#1E1E21 5px,transparent 5px),linear-gradient(90deg,#161618 10px,transparent 10px),linear-gradient(#18181A 25%,#141416 25%,#141416 50%,transparent 50%,transparent 75%,#212124 75%,#212124);background-position:0 5px,10px 0,0 10px,10px 5px,0 0,0 0;background-size:20px 20px}
+@keyframes glitch{from{transform:translate(-22px,5px)}25%{transform:translate(16px,-6px)}50%{transform:translate(-10px,3px)}75%{transform:translate(12px,0)}}.gl{animation:glitch .45s steps(1,end) 1}@media (prefers-reduced-motion:reduce){.gl{animation:none}}
+</style>
+</helmet>
+<div role="alert" style="width: 1280px; height: 800px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #FCEE0A; color: #0B0B0D; font-family: 'Rajdhani', 'Arial Narrow', sans-serif; font-weight: 600; ">
+<div aria-hidden="true" style="height: 84px; flex: none; background: repeating-linear-gradient(-45deg, #0B0B0D 0, #0B0B0D 40px, #FCEE0A 40px, #FCEE0A 80px)"></div>
+<main style="flex: 1; min-height: 0; padding: 0 56px; display: flex; align-items: center; justify-content: space-between; gap: 40px">
+<div style="position: relative; font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 290px; line-height: 0.9; white-space: nowrap"><span class="gl" aria-hidden="true" style="position: absolute; left: 10px; top: 7px; color: #FF3B52">138°</span><span style="position: relative">138°</span></div>
+<div style="width: 430px; flex: none; display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 88px; line-height: 0.95">Oil too hot</h1>
+<p style="margin: 0; font-size: 34px; line-height: 1.2">Ease off and drive gently until it drops below 120 degrees.</p>
+<a href="Main.dc.html" style="clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); margin-top: 8px; height: 104px; display: flex; align-items: center; justify-content: center; background: #0B0B0D; color: #FCEE0A; font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 40px; text-decoration: none">Got it</a>
+</div>
+</main>
+<div aria-hidden="true" style="height: 84px; flex: none; background: repeating-linear-gradient(-45deg, #0B0B0D 0, #0B0B0D 40px, #FCEE0A 40px, #FCEE0A 80px)"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

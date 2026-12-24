@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start-up</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Rajdhani:wght@600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#FCEE0A}a:hover{color:#00E5FF}
+a:focus-visible,button:focus-visible{outline:3px solid currentColor;outline-offset:-8px}
+.carbon{background-color:#0B0B0D;background-image:linear-gradient(27deg,#101012 5px,transparent 5px),linear-gradient(207deg,#101012 5px,transparent 5px),linear-gradient(27deg,#1E1E21 5px,transparent 5px),linear-gradient(207deg,#1E1E21 5px,transparent 5px),linear-gradient(90deg,#161618 10px,transparent 10px),linear-gradient(#18181A 25%,#141416 25%,#141416 50%,transparent 50%,transparent 75%,#212124 75%,#212124);background-position:0 5px,10px 0,0 10px,10px 5px,0 0,0 0;background-size:20px 20px}
+</style>
+</helmet>
+<div class="carbon" style="position: relative; width: 1280px; height: 800px; box-sizing: border-box; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; font-family: 'Rajdhani', 'Arial Narrow', sans-serif; font-weight: 600; color: #F4F4EC; justify-content: space-between">
+<h1 style="margin: 0; font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 68px; line-height: 1.05; color: {{titleColor}}">{{title}}</h1>
+<svg role="img" aria-label="Z4 roadster, side view" viewBox="-116 -54 1232 380" width="1232" height="380" style="display: block; flex: none; margin: 0 -0px">
+<defs><linearGradient id="bodyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A42"></stop><stop offset="0.42" stop-color="#1A1A1E"></stop><stop offset="0.5" stop-color="#0C0C0E"></stop><stop offset="1" stop-color="#1B1B20"></stop></linearGradient><linearGradient id="beamG" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#EFFFFF" stop-opacity="0.85"></stop><stop offset="1" stop-color="#00E5FF" stop-opacity="0"></stop></linearGradient><linearGradient id="sweepG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FCEE0A" stop-opacity="0"></stop><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.75"></stop><stop offset="1" stop-color="#FCEE0A" stop-opacity="0"></stop></linearGradient><clipPath id="bodyC"><path d="M304 262A78 78 0 0 0 152 262L92 262C70 260 58 250 56 236C52 214 56 196 74 182C110 160 190 146 262 140C330 133 390 130 436 128C560 121 700 112 800 106C840 107 886 108 926 112C938 128 944 150 944 176C946 210 940 240 926 256L834 262A78 78 0 0 0 682 262Z"></path></clipPath></defs>
+<g transform="{{streakMove}}" opacity="{{rush}}"><path d="M-900 20h210M-560 64h120M-1100 96h260M-300 -16h180M-760 150h140M-140 40h150M-420 196h240M-1250 30h160M-60 120h110M100 -6h170M420 -28h200M860 4h150M960 84h190M1000 170h120" stroke="#00E5FF" stroke-width="4" fill="none"></path><path d="M-900 20h210M-560 64h120M-1100 96h260M-300 -16h180M-760 150h140M-140 40h150M-420 196h240M-1250 30h160M-60 120h110M100 -6h170M420 -28h200M860 4h150M960 84h190M1000 170h120" transform="translate(130 34)" stroke="#FCEE0A" stroke-width="3" fill="none"></path></g>
+<path d="M-116 299H1116" stroke="#55555C" stroke-width="3"></path><path d="M-2400 312H1200" transform="{{roadMove}}" stroke="#FCEE0A" stroke-width="5" stroke-dasharray="70 50"></path>
+<g transform="{{carMove}}">
+<path d="M92 180L-240 128V306L92 196Z" fill="url(#beamG)" opacity="{{beam}}"></path>
+<g opacity="{{fill}}">
+<path d="M716 116C714 92 721 80 735 80C749 80 756 92 754 114ZM696 118C694 90 702 76 717 76C733 76 740 90 738 115Z" fill="#17171A" stroke="#00E5FF" stroke-width="3"></path>
+<path d="M492 127C524 100 560 74 596 63C630 54 670 53 704 59C740 66 774 90 798 109Z" fill="#0B2A30" fill-opacity="0.75" stroke="#00E5FF" stroke-width="2" opacity="{{glass}}"></path>
+<g transform="{{roofMove}}" opacity="{{roof}}"><path d="M588 50C620 37 680 33 716 43C760 57 804 88 842 106L798 109C774 90 740 66 704 59C670 53 630 54 598 62Z" fill="#222227" stroke="#FCEE0A" stroke-width="4" stroke-linejoin="round"></path></g>
+<path d="M476 128C510 100 550 68 588 50L598 60C564 76 530 100 502 127Z" fill="#17171A" stroke="#FCEE0A" stroke-width="3" stroke-linejoin="round"></path>
+<path d="M304 262A78 78 0 0 0 152 262L92 262C70 260 58 250 56 236C52 214 56 196 74 182C110 160 190 146 262 140C330 133 390 130 436 128C560 121 700 112 800 106C840 107 886 108 926 112C938 128 944 150 944 176C946 210 940 240 926 256L834 262A78 78 0 0 0 682 262Z" fill="url(#bodyG)"></path>
+<g clip-path="url(#bodyC)"><path d="M-260 300L-120 90H0L-140 300Z" transform="{{sweep}}" fill="url(#sweepG)"></path></g>
+<path d="M322 194C430 176 700 162 936 150M330 238C470 240 590 230 672 198M506 128C497 170 500 220 512 248L674 248C702 220 702 160 688 116M322 196L354 189L347 207L327 211ZM262 140C340 152 430 146 476 126" fill="none" stroke="#00E5FF" stroke-width="2.5" stroke-linejoin="round"></path>
+<path d="M520 120L504 106C510 97 534 97 542 106L538 118Z" fill="#222227" stroke="#FCEE0A" stroke-width="3"></path>
+<path d="M57 208L72 200L72 226L57 232Z" fill="#0A0A0C" stroke="#00E5FF" stroke-width="2.5"></path>
+</g>
+<path d="M304 262A78 78 0 0 0 152 262L92 262C70 260 58 250 56 236C52 214 56 196 74 182C110 160 190 146 262 140C330 133 390 130 436 128C560 121 700 112 800 106C840 107 886 108 926 112C938 128 944 150 944 176C946 210 940 240 926 256L834 262A78 78 0 0 0 682 262Z" fill="none" stroke="#FCEE0A" stroke-opacity="0.16" stroke-width="18" stroke-linejoin="round" stroke-dasharray="{{draw}}"></path>
+<path d="M304 262A78 78 0 0 0 152 262L92 262C70 260 58 250 56 236C52 214 56 196 74 182C110 160 190 146 262 140C330 133 390 130 436 128C560 121 700 112 800 106C840 107 886 108 926 112C938 128 944 150 944 176C946 210 940 240 926 256L834 262A78 78 0 0 0 682 262Z" fill="none" stroke="#FCEE0A" stroke-width="5" stroke-linejoin="round" stroke-dasharray="{{draw}}"></path>
+<g opacity="{{fill}}"><g transform="translate(228 232)"><circle r="66" fill="#060607" stroke="#55555C" stroke-width="3"></circle><circle r="51" fill="#121215" stroke="#FCEE0A" stroke-width="4"></circle><g transform="{{spin}}"><path d="M-5.2 -10.8L-7.4 -46.4M5.2 -10.8L7.4 -46.4M8.7 -8.3L41.9 -21.4M11.9 1.6L46.4 -7.3M10.6 5.7L33.2 33.2M2.1 11.8L21.3 41.9M-2.1 11.8L-21.3 41.9M-10.6 5.7L-33.2 33.2M-11.9 1.6L-46.4 -7.3M-8.7 -8.3L-41.9 -21.4" stroke="#F4F4EC" stroke-width="5" stroke-linecap="round" fill="none"></path></g><circle r="8" fill="#00E5FF"></circle></g><g transform="translate(758 232)"><circle r="66" fill="#060607" stroke="#55555C" stroke-width="3"></circle><circle r="51" fill="#121215" stroke="#FCEE0A" stroke-width="4"></circle><g transform="{{spin}}"><path d="M-5.2 -10.8L-7.4 -46.4M5.2 -10.8L7.4 -46.4M8.7 -8.3L41.9 -21.4M11.9 1.6L46.4 -7.3M10.6 5.7L33.2 33.2M2.1 11.8L21.3 41.9M-2.1 11.8L-21.3 41.9M-10.6 5.7L-33.2 33.2M-11.9 1.6L-46.4 -7.3M-8.7 -8.3L-41.9 -21.4" stroke="#F4F4EC" stroke-width="5" stroke-linecap="round" fill="none"></path></g><circle r="8" fill="#00E5FF"></circle></g></g>
+<path d="M82 181C108 168 138 162 170 159L152 176C128 182 104 188 84 193Z" fill="{{lamp}}" stroke="#00E5FF" stroke-width="2"></path>
+<path d="M943 151L898 157C894 150 898 142 906 138L938 132Z" fill="{{tail}}" stroke="#FF3B52" stroke-width="2"></path>
+</g></svg>
+<div role="status" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+<div  style="clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); background: #3C3C42; padding: 2px; box-sizing: border-box; height: 108px"><div style="clip-path: polygon(0 0, calc(100% - 19px) 0, 100% 19px, 100% 100%, 19px 100%, 0 calc(100% - 19px)); background: #0A0A0C; width: 100%; height: 100%; box-sizing: border-box; padding: 0 26px; display: flex; flex-direction: column; justify-content: center; gap: 6px"><span style="font-size: 26px; line-height: 1.1; color: #A9A9A2">Bluetooth dongle</span><span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 32px; line-height: 1.1; color: {{dongleColor}}">{{dongle}}</span></div></div>
+<div  style="clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); background: #3C3C42; padding: 2px; box-sizing: border-box; height: 108px"><div style="clip-path: polygon(0 0, calc(100% - 19px) 0, 100% 19px, 100% 100%, 19px 100%, 0 calc(100% - 19px)); background: #0A0A0C; width: 100%; height: 100%; box-sizing: border-box; padding: 0 26px; display: flex; flex-direction: column; justify-content: center; gap: 6px"><span style="font-size: 26px; line-height: 1.1; color: #A9A9A2">N54 engine computer</span><span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 32px; line-height: 1.1; color: {{engineColor}}">{{engine}}</span></div></div>
+<div  style="clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); background: #3C3C42; padding: 2px; box-sizing: border-box; height: 108px"><div style="clip-path: polygon(0 0, calc(100% - 19px) 0, 100% 19px, 100% 100%, 19px 100%, 0 calc(100% - 19px)); background: #0A0A0C; width: 100%; height: 100%; box-sizing: border-box; padding: 0 26px; display: flex; flex-direction: column; justify-content: center; gap: 6px"><span style="font-size: 26px; line-height: 1.1; color: #A9A9A2">Sensors</span><span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 32px; line-height: 1.1; color: {{sensorsColor}}">{{sensors}}</span></div></div>
+</div>
+<div style="display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px">
+<button type="button" onClick="{{reconnect}}" style="clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); height: 84px; border: 0; background: #1B1B1F; color: #F4F4EC; font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 28px; cursor: pointer">Reconnect</button>
+<a href="Main.dc.html" style="clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); height: 84px; display: flex; align-items: center; justify-content: center; background: #FCEE0A; color: #0B0B0D; font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 34px; text-decoration: none">Open gauges</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 800}}'>
+// Timeline in seconds: 0-2.6 outline draws while connecting, 3 connected,
+// 3-3.5 lights flicker on, 3.3-6.5 wheels spin and the road rushes by, 5.6-7.4 the roof folds away.
+const END = 8;
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
+const span = (t, a, b) => ease((t - a) / (b - a));
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { t: END };
+    this.reconnect = () => this.play();
+  }
+  componentDidMount() { this.play(); }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); }
+  play() {
+    cancelAnimationFrame(this.raf);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { this.setState({ t: END }); return; }
+    const start = performance.now();
+    const frame = (now) => {
+      const t = Math.min(END, Math.max(0, (now - start) / 1000));
+      this.setState({ t });
+      if (t < END) this.raf = requestAnimationFrame(frame);
+    };
+    this.setState({ t: 0 });
+    this.raf = requestAnimationFrame(frame);
+  }
+  renderVals() {
+    const t = this.state.t, on = t >= 3;
+    const flicker = !on ? 0 : t < 3.12 ? 1 : t < 3.22 ? 0.15 : t < 3.34 ? 1 : t < 3.42 ? 0.3 : 1;
+    // Distance travelled: speeds up from 3.3 s, slows to a stop at 6.5 s.
+    const u = clamp((t - 3.3) / 3.2), dist = 5200 * u * u * (3 - 2 * u);
+    const rush = Math.sin(Math.PI * u), fold = span(t, 5.6, 7.4);
+    const step = t < 1 ? 0 : t < 2 ? 1 : t < 3 ? 2 : 3;
+    const out = {
+      title: on ? 'Z4 connected' : 'Connecting to your Z4', titleColor: on ? '#FCEE0A' : '#F4F4EC',
+      draw: (2700 * span(t, 0, 2.6)).toFixed(0) + ' 3000', fill: (0.12 + 0.88 * span(t, 2, 3)).toFixed(3),
+      beam: (flicker * 0.8).toFixed(2), lamp: flicker > 0.5 ? '#F2FFFF' : '#0E3238', tail: flicker > 0.5 ? '#FF3B52' : '#4A1019',
+      spin: 'rotate(' + (-(dist / 66) * 57.3 % 360).toFixed(1) + ')',
+      roadMove: 'translate(' + (dist % 120).toFixed(1) + ' 0)',
+      streakMove: 'translate(' + (dist * 0.42 % 1500 - 200).toFixed(1) + ' 0)', rush: rush.toFixed(2),
+      carMove: 'translate(' + (-34 * rush).toFixed(1) + ' ' + (rush * 1.5 * Math.sin(t * 40)).toFixed(1) + ')',
+      sweep: 'translate(' + (1300 * span(t, 3, 4.4)).toFixed(0) + ' 0)',
+      roofMove: 'translate(822 107) rotate(' + (78 * fold).toFixed(1) + ') scale(' + (1 - 0.55 * fold).toFixed(3) + ') translate(-822 -107)',
+      roof: (1 - span(t, 6.7, 7.4)).toFixed(2), glass: (1 - span(t, 5.6, 6.3)).toFixed(2),
+      reconnect: this.reconnect,
+    };
+    [['dongle', 'Connected'], ['engine', 'Connected'], ['sensors', '12 found']].forEach(([key, done], i) => {
+      out[key] = step > i ? done : step === i ? 'Connecting' : 'Waiting';
+      out[key + 'Color'] = step > i ? '#FCEE0A' : step === i ? '#00E5FF' : '#A9A9A2';
+    });
+    return out;
+  }
+}
+</script>
+</body>
+</html>

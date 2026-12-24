@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sport gauges</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Rajdhani:wght@600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#FCEE0A}a:hover{color:#00E5FF}
+a:focus-visible,button:focus-visible{outline:3px solid currentColor;outline-offset:-8px}
+.carbon{background-color:#0B0B0D;background-image:linear-gradient(27deg,#101012 5px,transparent 5px),linear-gradient(207deg,#101012 5px,transparent 5px),linear-gradient(27deg,#1E1E21 5px,transparent 5px),linear-gradient(207deg,#1E1E21 5px,transparent 5px),linear-gradient(90deg,#161618 10px,transparent 10px),linear-gradient(#18181A 25%,#141416 25%,#141416 50%,transparent 50%,transparent 75%,#212124 75%,#212124);background-position:0 5px,10px 0,0 10px,10px 5px,0 0,0 0;background-size:20px 20px}
+</style>
+</helmet>
+<div class="carbon" style="position: relative; width: 1280px; height: 800px; box-sizing: border-box; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; font-family: 'Rajdhani', 'Arial Narrow', sans-serif; font-weight: 600; color: #F4F4EC">
+<h1 style="position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%)">Sport gauges</h1>
+<section aria-label="Engine speed" style="clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); background: #3C3C42; padding: 2px; box-sizing: border-box; flex: none; height: 114px"><div style="clip-path: polygon(0 0, calc(100% - 19px) 0, 100% 19px, 100% 100%, 19px 100%, 0 calc(100% - 19px)); background: #0A0A0C; width: 100%; height: 100%; box-sizing: border-box; padding: 10px 24px; display: flex; align-items: center; gap: 24px"><div style="flex: 1"><div style="position: relative; height: 60px; background: linear-gradient(90deg, #26262B 87.5%, #6E1B28 87.5%); overflow: hidden">
+<div style="position: absolute; left: 0; top: 0; bottom: 0; width: {{rpmWidth}}; background: {{rpmColor}}"></div>
+<div style="position: absolute; inset: 0; background: repeating-linear-gradient(110deg, transparent 0, transparent 15px, #0A0A0C 15px, #0A0A0C 20px)"></div></div>
+<div style="margin-top: 4px; display: flex; justify-content: space-between; font-size: 20px; line-height: 1; color: #A9A9A2"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div></div>
+<div style="width: 150px; text-align: right"><div style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 50px; line-height: 1; color: {{rpmInk}}">{{rpm}}</div><div style="font-size: 20px; line-height: 1.1; color: #A9A9A2">rpm</div></div></div></section>
+<main style="flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 8px">
+<section style="position: relative; width: 410px; height: 410px; flex: none">
+<svg aria-hidden="true" viewBox="0 0 400 400" width="410" height="410" style="display: block"><polygon points="382.9,275.8 275.8,382.9 124.2,382.9 17.1,275.8 17.1,124.2 124.2,17.1 275.8,17.1 382.9,124.2" fill="#0A0A0C" stroke="#3C3C42" stroke-width="2"></polygon><path d="M382.9 251.8V275.8L365.8 292.9" fill="none" stroke="#00E5FF" stroke-width="3"></path><path d="M17.1 251.8V275.8L34.2 292.9" fill="none" stroke="#00E5FF" stroke-width="3"></path><path d="M17.1 148.2V124.2L34.2 107.1" fill="none" stroke="#00E5FF" stroke-width="3"></path><path d="M382.9 148.2V124.2L365.8 107.1" fill="none" stroke="#00E5FF" stroke-width="3"></path><path d="M88.28 311.72L69.32 288.81L54.99 262.75L45.81 234.47L42.08 204.96L43.95 175.28L51.34 146.48L64.00 119.57L81.48 95.51L103.16 75.16L128.27 59.22L155.92 48.27L185.13 42.70L214.87 42.70L244.08 48.27L271.73 59.22L296.84 75.16L318.52 95.51L336.00 119.57L348.66 146.48L356.05 175.28L357.92 204.96L354.19 234.47L345.01 262.75L330.68 288.81L311.72 311.72" fill="none" stroke="#26262B" stroke-width="28"></path><path d="M88.28 311.72L69.32 288.81L54.99 262.75L45.81 234.47L42.08 204.96L43.95 175.28L51.34 146.48L64.00 119.57L81.48 95.51L103.16 75.16L128.27 59.22L155.92 48.27L185.13 42.70L214.87 42.70L244.08 48.27L271.73 59.22L296.84 75.16L318.52 95.51L336.00 119.57L348.66 146.48L356.05 175.28L357.92 204.96L354.19 234.47L345.01 262.75L330.68 288.81L311.72 311.72" fill="none" stroke="{{boostColor}}" stroke-opacity="0.17" stroke-width="48" stroke-dasharray="{{boostDash}}"></path><path d="M88.28 311.72L69.32 288.81L54.99 262.75L45.81 234.47L42.08 204.96L43.95 175.28L51.34 146.48L64.00 119.57L81.48 95.51L103.16 75.16L128.27 59.22L155.92 48.27L185.13 42.70L214.87 42.70L244.08 48.27L271.73 59.22L296.84 75.16L318.52 95.51L336.00 119.57L348.66 146.48L356.05 175.28L357.92 204.96L354.19 234.47L345.01 262.75L330.68 288.81L311.72 311.72" fill="none" stroke="{{boostColor}}" stroke-width="28" stroke-dasharray="{{boostDash}}"></path><path d="M99.6 300.4L77.0 323.0M82.6 279.8L56.1 297.8M69.7 256.4L40.3 269.1M61.4 231.0L30.2 238.0M58.1 204.5L26.1 205.5M59.7 177.8L28.1 172.8M66.4 151.9L36.3 141.1M77.8 127.7L50.2 111.4M93.5 106.1L69.5 84.9M113.0 87.8L93.4 62.5M135.5 73.5L121.0 45.0M160.4 63.6L151.5 32.9M186.6 58.6L183.6 26.8M213.4 58.6L216.4 26.8M239.6 63.6L248.5 32.9M264.5 73.5L279.0 45.0M287.0 87.8L306.6 62.5M306.5 106.1L330.5 84.9M322.2 127.7L349.8 111.4M333.6 151.9L363.7 141.1M340.3 177.8L371.9 172.8M341.9 204.5L373.9 205.5M338.6 231.0L369.8 238.0M330.3 256.4L359.7 269.1M317.4 279.8L343.9 297.8M300.4 300.4L323.0 323.0" stroke="#0A0A0C" stroke-width="4"></path><text x="118.0" y="289.0" text-anchor="middle" font-family="Rajdhani, Arial Narrow, sans-serif" font-weight="700" font-size="21" fill="#F4F4EC">−1</text><text x="85.4" y="188.9" text-anchor="middle" font-family="Rajdhani, Arial Narrow, sans-serif" font-weight="700" font-size="21" fill="#F4F4EC">−0.5</text><text x="147.3" y="103.6" text-anchor="middle" font-family="Rajdhani, Arial Narrow, sans-serif" font-weight="700" font-size="21" fill="#F4F4EC">0</text><text x="252.7" y="103.6" text-anchor="middle" font-family="Rajdhani, Arial Narrow, sans-serif" font-weight="700" font-size="21" fill="#F4F4EC">0.5</text><text x="314.6" y="188.9" text-anchor="middle" font-family="Rajdhani, Arial Narrow, sans-serif" font-weight="700" font-size="21" fill="#F4F4EC">1</text><text x="282.0" y="289.0" text-anchor="middle" font-family="Rajdhani, Arial Narrow, sans-serif" font-weight="700" font-size="21" fill="#F4F4EC">1.5</text><g transform="{{boostNeedle}}"><path d="M382 200L342 191V209Z" fill="#F4F4EC"></path></g></svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center">
+<h2 style="margin: 0; font-size: 22px; line-height: 1.1; font-weight: 600; color: #A9A9A2">Boost</h2>
+<div style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 82px; line-height: 1">{{boostText}}</div>
+<div style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 19px; line-height: 1.1; color: #A9A9A2">bar</div>
+</div>
+</section>
+<section style="clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 28px 100%, 0 calc(100% - 28px)); width: 410px; height: 340px; box-sizing: border-box; padding: 22px 0; background: #0A0A0C; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: space-between"><div style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 190px; line-height: 0.95">{{speed}}</div><div style="font-size: 26px; line-height: 1; color: #A9A9A2">km/h</div><div style="font-size: 26px; line-height: 1; color: #A9A9A2">0–100 <span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 44px; color: {{timerColor}}">{{timer}} s</span></div></section>
+<section aria-label="G-force" style="flex: none; width: 340px; height: 340px"><svg aria-hidden="true" viewBox="0 0 340 340" width="340" height="340" style="display: block"><polygon points="325.2,234.3 234.3,325.2 105.7,325.2 14.8,234.3 14.8,105.7 105.7,14.8 234.3,14.8 325.2,105.7" fill="#0A0A0C" stroke="#3C3C42" stroke-width="2"></polygon><circle cx="170" cy="170" r="120" fill="none" stroke="#45454B" stroke-width="2"></circle><circle cx="170" cy="170" r="60" fill="none" stroke="#45454B" stroke-width="2" stroke-dasharray="6 6"></circle><path d="M170 26V314M26 170H314" stroke="#45454B" stroke-width="2"></path><path d="{{gTrail}}" fill="none" stroke="#00E5FF" stroke-width="5" stroke-linejoin="round"></path><g transform="{{gMove}}"><path d="M0 -26L26 0L0 26L-26 0Z" fill="#FCEE0A" fill-opacity="0.2"></path><path d="M0 -16L16 0L0 16L-16 0Z" fill="#FCEE0A"></path></g><g font-family="Rajdhani, Arial Narrow, sans-serif" font-size="20" font-weight="700" fill="#A9A9A2"><text x="178" y="104">0.5 g</text><text x="178" y="44">1.0 g</text></g></svg></section>
+</main>
+<section aria-label="Peak values" style="clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); background: #3C3C42; padding: 2px; box-sizing: border-box; flex: none; height: 88px"><div style="clip-path: polygon(0 0, calc(100% - 19px) 0, 100% 19px, 100% 100%, 19px 100%, 0 calc(100% - 19px)); background: #0A0A0C; width: 100%; height: 100%; box-sizing: border-box; padding: 0 22px 0 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px"><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 20px; line-height: 1; color: #A9A9A2">Peak boost</span><span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 34px; line-height: 1; white-space: nowrap">{{peakBoost}}<span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 22px; color: #A9A9A2"> bar</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 20px; line-height: 1; color: #A9A9A2">Peak revs</span><span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 34px; line-height: 1; white-space: nowrap">{{peakRpm}}<span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 22px; color: #A9A9A2"> rpm</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 20px; line-height: 1; color: #A9A9A2">Peak force</span><span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 34px; line-height: 1; white-space: nowrap">{{peakG}}<span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 22px; color: #A9A9A2"> g</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 20px; line-height: 1; color: #A9A9A2">Engine oil</span><span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 34px; line-height: 1; white-space: nowrap">{{oil}}<span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 22px; color: #A9A9A2"> °C</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 20px; line-height: 1; color: #A9A9A2">Intake air</span><span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 34px; line-height: 1; white-space: nowrap">{{intake}}<span style="font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 22px; color: #A9A9A2"> °C</span></span></div><button type="button" onClick="{{reset}}" style="clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); height: 60px; padding: 0 26px; border: 0; background: #00E5FF; color: #0B0B0D; font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 22px; cursor: pointer">Reset peaks</button></div></section>
+<nav aria-label="Screens" style="flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<a href="Main.dc.html" style="clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); height: 68px; display: flex; align-items: center; justify-content: center; text-decoration: none; font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 26px; background: #1B1B1F; color: #F4F4EC">Daily</a>
+<a href="Sport.dc.html" aria-current="page" style="clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); height: 68px; display: flex; align-items: center; justify-content: center; text-decoration: none; font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 26px; background: #FCEE0A; color: #0B0B0D">Sport</a>
+<a href="Data.dc.html" style="clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); height: 68px; display: flex; align-items: center; justify-content: center; text-decoration: none; font-family: 'Chakra Petch', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 26px; background: #1B1B1F; color: #F4F4EC">Data</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 800}}'>
+const LEN = {"oil": 743.68, "boost": 743.46};
+const dial = (key, value, min, max, color, text) => {
+  const f = Math.max(0, Math.min(1, (value - min) / (max - min)));
+  return { [key + 'Dash']: (f * LEN[key]).toFixed(1) + ' 3000', [key + 'Needle']: 'rotate(' + (135 + 270 * f).toFixed(2) + ' 200 200)', [key + 'Color']: color, [key + 'Text']: text };
+};
+const GEARS = [0, 58, 98, 145];
+// Simulated drive: 9 s full throttle, 5 s braking, 1.5 s standing still.
+const drive = (t) => {
+  const pull = t < 9, stop = t >= 14;
+  const v = pull ? 140 * (1 - Math.pow(1 - t / 9, 1.6)) : stop ? 0 : 140 * (1 - (t - 9) / 5);
+  let g = 0; while (g < 2 && v >= GEARS[g + 1]) g++;
+  const inGear = v / GEARS[g + 1];
+  const rpm = stop ? 780 : Math.max(900, (pull ? 6900 : 5200) * inGear);
+  const boost = pull ? Math.min(0.92, 0.1 + t * 0.7) - 0.05 * Math.sin(t * 3) : stop ? -0.65 : -0.72;
+  return { v, rpm, boost, gx: stop ? 0 : 0.42 * Math.sin(t * 0.9), gy: pull ? 0.62 - 0.045 * t : stop ? 0 : -0.82 };
+};
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { t: 5.2, peaks: { boost: 0.94, rpm: 6900, g: 0.91 } };
+    this.reset = () => this.setState((s) => {
+      const d = drive(s.t);
+      return { peaks: { boost: d.boost, rpm: d.rpm, g: Math.hypot(d.gx, d.gy) } };
+    });
+  }
+  componentDidMount() {
+    this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.sync = () => {
+      clearInterval(this.timer);
+      if (!this.motion.matches) this.timer = setInterval(() => this.step(), 80);
+    };
+    this.motion.addEventListener('change', this.sync);
+    this.sync();
+  }
+  componentWillUnmount() {
+    clearInterval(this.timer);
+    if (this.motion) this.motion.removeEventListener('change', this.sync);
+  }
+  step() {
+    this.setState((s) => {
+      const t = (s.t + 0.08) % 15.5, d = drive(t), p = s.peaks;
+      return { t, peaks: { boost: Math.max(p.boost, d.boost), rpm: Math.max(p.rpm, d.rpm), g: Math.max(p.g, Math.hypot(d.gx, d.gy)) } };
+    });
+  }
+  renderVals() {
+    const { t, peaks } = this.state, d = drive(t), red = d.rpm > 6600;
+    const px = (q) => (170 + q.gx * 120).toFixed(1) + ' ' + (170 + q.gy * 120).toFixed(1);
+    const trail = [];
+    for (let i = 12; i >= 0; i--) trail.push(px(drive(Math.max(0, t - i * 0.08))));
+    const minus = (n) => n.toFixed(2).replace('-', '−');
+    return {
+      ...dial('boost', d.boost, -1, 1.5, '#FCEE0A', minus(d.boost)),
+      speed: String(Math.round(d.v)), rpm: String(Math.round(d.rpm / 10) * 10),
+      rpmWidth: (d.rpm / 80).toFixed(1) + '%', rpmColor: red ? '#FF3B52' : '#FCEE0A', rpmInk: red ? '#FF3B52' : '#F4F4EC',
+      timer: Math.min(t, 4.9).toFixed(1), timerColor: t >= 4.9 ? '#FCEE0A' : '#F4F4EC',
+      gMove: 'translate(' + px(d) + ')', gTrail: 'M' + trail.join('L'),
+      peakBoost: minus(peaks.boost), peakRpm: String(Math.round(peaks.rpm / 10) * 10), peakG: peaks.g.toFixed(2),
+      oil: '104', intake: '31', reset: this.reset,
+    };
+  }
+}
+</script>
+</body>
+</html>

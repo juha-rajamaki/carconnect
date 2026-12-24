@@ -1,0 +1,107 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-24T19:59:34Z"
+ },
+ "title": "Z4 gauge display",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "Daily",
+   "is_interactive": true
+  },
+  "Engine.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "Choose engine",
+   "is_interactive": true
+  },
+  "Boot.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "Start-up",
+   "is_interactive": true
+  },
+  "Sport.dc.html": {
+   "x": 0,
+   "y": 920,
+   "w": 1280,
+   "h": 800,
+   "title": "Sport",
+   "is_interactive": true
+  },
+  "Data.dc.html": {
+   "x": 1360,
+   "y": 920,
+   "w": 1280,
+   "h": 800,
+   "title": "Data",
+   "is_interactive": true
+  },
+  "Alert.dc.html": {
+   "x": 2720,
+   "y": 920,
+   "w": 1280,
+   "h": 800,
+   "title": "Alert",
+   "is_interactive": true
+  },
+  "PhoneDaily.dc.html": {
+   "x": 0,
+   "y": 1960,
+   "w": 915,
+   "h": 412,
+   "title": "Phone, Daily",
+   "is_interactive": true
+  },
+  "PhoneSport.dc.html": {
+   "x": 995,
+   "y": 1960,
+   "w": 915,
+   "h": 412,
+   "title": "Phone, Sport",
+   "is_interactive": true
+  },
+  "PhoneData.dc.html": {
+   "x": 1990,
+   "y": 1960,
+   "w": 915,
+   "h": 412,
+   "title": "Phone, Data",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Engine.dc.html",
+  "Boot.dc.html",
+  "Sport.dc.html",
+  "Data.dc.html",
+  "Alert.dc.html",
+  "PhoneDaily.dc.html",
+  "PhoneSport.dc.html",
+  "PhoneData.dc.html"
+ ],
+ "notes": {
+  "sample": {
+   "x": 2985,
+   "y": 1960,
+   "w": 420,
+   "text": "All readings are sample data and Sport plays a simulated drive. Temperature limits are placeholders until checked for the car.",
+   "fill": "orange"
+  }
+ },
+ "designSystems": []
+}
