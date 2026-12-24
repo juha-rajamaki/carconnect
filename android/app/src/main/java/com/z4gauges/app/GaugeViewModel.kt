@@ -19,13 +19,14 @@ import com.z4gauges.app.data.LaunchTimer
 import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.OilAlarm
 import com.z4gauges.app.data.OilLimits
+import com.z4gauges.app.data.Page
 import com.z4gauges.app.data.Peaks
 import com.z4gauges.app.data.Range
 import com.z4gauges.app.data.Readings
 import com.z4gauges.app.data.SimulatedDrive
 import com.z4gauges.app.data.Trip
 import com.z4gauges.app.data.TripMeter
-import com.z4gauges.app.data.number
+import com.z4gauges.app.data.Weather
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -34,16 +35,18 @@ import kotlin.math.hypot
 private const val PAIRING = "Accept the pairing request. If you don't see it, swipe down from the top"
 private const val IGNITION = "Turn the ignition on"
 
-enum class Screen { ENGINE, SETTINGS, CONNECT, DAILY, SPORT, DATA }
+enum class Screen { ENGINE, SETTINGS, CONNECT, DAILY, SPORT, TRACK, DATA }
 
 data class Live(
     val now: Readings,
     val ranges: Map<Channel, Range>,
     val peaks: Peaks,
-    val timer: String,
+    /** Seconds from 0 to 100 km/h: running, or the last result. */
+    val timer: Float?,
     val timerDone: Boolean,
     val trail: List<Pair<Float, Float>>,
     val trip: Trip = Trip(),
+    val weather: Weather? = null,
 )
 
 /** How far the connection is: 0 looking for the dongle, 1 the engine computer, 2 the sensors, 3 connected. */
@@ -76,8 +79,14 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     /** The car shown while connecting. Remembered between starts. */
     var car by mutableStateOf(Car.named(settings.getString("car", null)))
         private set
-    /** The saved dashboards for the Daily screen, and changes to them. */
-    val editor = DashboardEditor(settings.getString("dashboards", null)) { settings.edit().putString("dashboards", it).apply() }
+    private val editors = Page.entries.associateWith { p ->
+        DashboardEditor(p, settings.getString(p.key, null)) { settings.edit().putString(p.key, it).apply() }
+    }
+    /** The dashboards of the screen that is open, and changes to them. */
+    val editor get() = editors.getValue(when (screen) { Screen.SPORT -> Page.SPORT; Screen.TRACK -> Page.TRACK; else -> Page.DAILY })
+    val music = Music(app)
+    val weather: WeatherSource = WeatherSource(app, settings) { live = live?.copy(weather = weatherNow()); calm = calm?.copy(weather = weatherNow()) }
+    val weatherShown get() = inGauges() && (Metric.WEATHER in editor.shown.gauges || editor.step is EditStep.Pick)
     var simulated by mutableStateOf(false)
         private set
     /** True from the first time the gauges are opened. Measuring goes on in the car view and over a reconnection. */
@@ -190,7 +199,7 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Once asked for, fuel is read for the rest of the trip, so that the average covers all of it. */
     private fun wantFuel(): Boolean {
-        if (Metric.FUEL_USE in editor.shown.gauges || editor.step is EditStep.Pick) fuelWanted = true
+        if (editors.values.any { Metric.FUEL_USE in it.shown.gauges } || editor.step is EditStep.Pick) fuelWanted = true
         return fuelWanted
     }
 
@@ -201,6 +210,8 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         accept(nothing())
     }
 
+    private fun inGauges() = screen == Screen.DAILY || screen == Screen.SPORT || screen == Screen.TRACK
+    private fun weatherNow(): Weather? = weather.now
     private fun nothing() = Readings(SystemClock.elapsedRealtime(), null, null, 0f, 0f, null, emptyMap())
 
     fun askCheck() { if (!checking) { checking = true; checkAsked = true } }
@@ -215,10 +226,11 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
             now = r,
             ranges = old?.ranges.orEmpty() + r.channels.mapValues { (c, v) -> old?.ranges?.get(c)?.with(v) ?: Range(v, v) },
             peaks = old?.peaks?.with(peak) ?: peak,
-            timer = launch.seconds?.let { number(it, 1) } ?: "–",
+            timer = launch.seconds,
             timerDone = launch.finished,
             trail = (old?.trail.orEmpty() + (r.gLateral to r.gForward)).takeLast(30),
             trip = trip.update(r),
+            weather = weatherNow(),
         )
         if (calm.let { it == null || r.channels.isEmpty() || r.timeMs - it.now.timeMs >= 100 }) calm = live
         r[Channel.OIL]?.let { if (alarm.update(it)) alert = true }

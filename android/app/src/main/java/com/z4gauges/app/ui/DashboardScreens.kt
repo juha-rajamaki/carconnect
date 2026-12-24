@@ -76,8 +76,8 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
         PageButton("Cancel") { editor.back() }
     }) {
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(gap)) {
-            Metric.entries.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth().height(if (compact) 54.dp else 82.dp), Arrangement.spacedBy(gap)) {
+            Metric.entries.filter { editor.page.fits(slot, it) }.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(if (compact) 54.dp else 72.dp), Arrangement.spacedBy(gap)) {
                     row.forEach { m ->
                         val on = m == chosen
                         val v = m.value(live)
@@ -90,6 +90,8 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
                             Label(m.label, if (compact) 20 else 28, color = ink)
                             val text = when {
                                 v != null -> if (m.unit == "h:mm") m.text(v) else "${m.text(v)} ${m.unit}"
+                                m == Metric.MUSIC -> "Buttons"
+                                m == Metric.LAUNCH -> "Not timed yet"
                                 m == Metric.FUEL_USE && live.now.fuelRate != null -> "After 0.5 km"
                                 else -> "No data"
                             }

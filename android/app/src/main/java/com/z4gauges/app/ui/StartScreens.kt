@@ -89,7 +89,7 @@ private fun EngineCard(engine: Engine, modifier: Modifier, onConnect: () -> Unit
             Label(engine.kind, if (compact) 20 else 26, color = sub)
         }
         Column {
-            Spec("Main", "Oil temperature", ink, sub)
+            Spec("Daily", "Oil temperature", ink, sub)
             Spec("Sport", engine.sportGauge, ink, sub)
         }
         CutButton(
@@ -112,19 +112,7 @@ private fun Spec(name: String, value: String, ink: Color, sub: Color) {
 // ---------- Settings
 
 @Composable
-private fun GearButton(side: Dp, onClick: () -> Unit) = Box(
-    Modifier.size(side).clip(CutShape(12.dp)).background(Z4.Button).clickable(role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = "Settings" },
-    Alignment.Center,
-) {
-    Canvas(Modifier.size(side * 0.6f)) {
-        val r = size.minDimension / 2
-        repeat(8) { i ->
-            rotate(i * 45f) { drawRect(Z4.White, Offset(center.x - r * 0.2f, center.y - r), Size(r * 0.4f, r * 0.5f)) }
-        }
-        drawCircle(Z4.White, r * 0.56f, style = Stroke(r * 0.36f))
-    }
-}
+private fun GearButton(side: Dp, onClick: () -> Unit) = IconButton("Settings", Modifier.size(side), side * 0.6f, onClick = onClick) { gear() }
 
 @Composable
 fun SettingsScreen(modifier: Modifier, chosen: Car, choose: (Car) -> Unit, onDone: () -> Unit) {
@@ -157,6 +145,7 @@ fun SettingsScreen(modifier: Modifier, chosen: Car, choose: (Car) -> Unit, onDon
                 }
             }
         }
+        Label("Weather data by Open-Meteo.com, CC BY 4.0", if (compact) 16 else 20)
     }
 }
 

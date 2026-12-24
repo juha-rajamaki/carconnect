@@ -21,8 +21,10 @@ flowchart LR
 | `car/CarReader.kt` | What is asked from the car, and how often |
 | `car/Obd.kt` | Reads the answers |
 | `car/MotionSensor.kt` | G-force from the device's own sensors |
-| `data/Metric.kt` | Gauges for the Daily screen, with their scales and limits |
-| `data/Dashboards.kt` | Saving and editing dashboards |
+| `data/Metric.kt` | All the gauges, with their scales and limits |
+| `data/Dashboards.kt` | The gauges of Daily, Sport and Track, and saving and editing dashboards |
+| `data/Weather.kt`, `WeatherSource.kt` | Reading and fetching the weather |
+| `Music.kt` | Music buttons and the song's name |
 | `data/Trackers.kt` | Oil warning, 0–100 time, peak values and trip |
 | `GaugeViewModel.kt` | Brings the data together and holds the app's state |
 | `ui/` | Screens and drawn gauges |
@@ -49,7 +51,15 @@ The app first asks which readings the car supports, and then requests only those
 - **Read only.** No fault codes are cleared and nothing is programmed.
 - **No old values.** When the car stops answering, a reading disappears instead of staying on screen.
 - **The car can sleep.** After about a minute without answers, the app asks less often.
-- **No network.** The app has no internet permission. The car choice and dashboards are stored only on the device.
+- **Car data stays on the device.** So do the car choice and dashboards. The internet is used only for the weather.
+
+## Weather
+
+Fetched from [Open-Meteo](https://open-meteo.com/en/docs) without an account, every 15 minutes and only while a weather gauge is on screen. Nothing is sent until the user has tapped the gauge and allowed the approximate location. Latitude and longitude are rounded to one decimal, about 10 km. The free service is for non-commercial use.
+
+## Music
+
+The buttons use Android's media sessions, or act like headset buttons when the app has no access to them. Android gives the song's name only to apps with notification access, so `SongAccess` is an empty notification listener. On Android 12 and newer the manifest turns off all notification types; on Android 10 and 11 the listener disconnects as soon as it is connected.
 
 ## Screen sizes
 

@@ -17,13 +17,15 @@ You can also try the app without a car, using a simulated drive.
 | Screen | Contents |
 |---|---|
 | **Car** | Connection status and a picture of your car |
-| **Daily** | Five gauges you choose yourself, and the engine's state in words |
-| **Sport** | Revs, boost, speed, G-force, 0–100 km/h time and peak values |
+| **Daily** | For calm driving: oil, weather, coolant, average fuel and music buttons |
+| **Sport** | For brisk driving: boost, revs, oil, intake air and peak boost |
+| **Track** | Revs, boost, speed, G-force, 0–100 km/h time and peak values |
 | **Data** | Every reading with its lowest and highest value |
 
 It also has:
 
-- your own dashboards, saved by name
+- gauges you can swap on Daily, Sport and Track, and your own dashboards saved by name
+- buttons for Spotify or whatever else plays on the same device
 - a full-screen warning when the oil gets too hot
 - drive time, distance, average speed and average fuel use
 - an ice warning when it is 3 °C or colder outside
@@ -32,11 +34,11 @@ See every screen in the **[user guide](docs/user-guide.md)**.
 
 | | |
 |---|---|
-| ![Car screen](docs/screenshots/car.webp) | ![Sport screen](docs/screenshots/sport.webp) |
+| ![Car screen](docs/screenshots/car.webp) | ![Track screen](docs/screenshots/track.webp) |
 
 ## How it works
 
-Car → OBDLink CX → Bluetooth LE → app. The app only sends read requests to the car: it does not change any settings or clear fault codes. It does not use the internet, and your data stays on the device. Read more in the **[technical description](docs/technical.md)**.
+Car → OBDLink CX → Bluetooth LE → app. The app only sends read requests to the car: it does not change any settings or clear fault codes. Readings from the car stay on the device. The internet is used only for the weather, and only after you turn it on: your position is rounded to about 10 km and sent to Open-Meteo. Read more in the **[technical description](docs/technical.md)**.
 
 ## Installing
 
@@ -62,4 +64,4 @@ The app has been tested in an emulator and with a virtual OBDLink CX, but **not 
 
 ## Licences
 
-The Chakra Petch and Rajdhani fonts are published under the SIL Open Font License ([android/licenses](android/licenses)). This is a hobby project with no connection to BMW or OBDLink.
+The Chakra Petch and Rajdhani fonts are published under the SIL Open Font License ([android/licenses](android/licenses)). Weather data by [Open-Meteo.com](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This is a hobby project with no connection to BMW or OBDLink.

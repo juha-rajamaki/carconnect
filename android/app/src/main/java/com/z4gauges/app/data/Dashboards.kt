@@ -4,23 +4,45 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** A named set of five gauges: the big one first, then top left, top right, bottom left and bottom right. */
-data class Dashboard(val name: String, val gauges: List<Metric> = STANDARD) {
-    /** Puts [metric] in [slot]. If it is already shown elsewhere, the two change places. */
-    fun with(slot: Int, metric: Metric): Dashboard {
-        val old = gauges[slot]
-        return copy(gauges = gauges.mapIndexed { i, m -> if (i == slot) metric else if (m == metric) old else m })
-    }
+/**
+ * The screens with gauges the user can change, each with its own dashboards. [gauges] are the original ones.
+ * Daily and Sport: the big gauge, then top left, top right, bottom left and bottom right.
+ * Track: left, middle and right, then the small ones from left to right.
+ */
+enum class Page(val title: String, val key: String, val gauges: List<Metric>) {
+    DAILY("Daily", "dashboards", listOf(Metric.OIL, Metric.WEATHER, Metric.COOLANT, Metric.FUEL_USE, Metric.MUSIC)),
+    SPORT("Sport", "sport", listOf(Metric.BOOST, Metric.RPM, Metric.OIL, Metric.INTAKE, Metric.PEAK_BOOST)),
+    TRACK("Track", "track", listOf(
+        Metric.BOOST, Metric.SPEED, Metric.G_FORCE, Metric.LAUNCH, Metric.PEAK_BOOST, Metric.PEAK_RPM, Metric.OIL, Metric.COOLANT,
+    ));
 
+    fun fits(slot: Int, metric: Metric) = metric.small || this != TRACK || slot < 3
+    fun accepts(all: List<Metric>) = all.size == gauges.size && all.toSet().size == all.size && all.withIndex().all { (i, m) -> fits(i, m) }
+
+    /**
+     * Puts [metric] in [slot]. If it is already shown elsewhere, the two change places. When the old gauge
+     * is too large for that place, a gauge that is not shown yet goes there instead.
+     */
+    fun put(all: List<Metric>, slot: Int, metric: Metric): List<Metric> {
+        val from = all.indexOf(metric)
+        val old = all[slot]
+        val other = if (from < 0 || fits(from, old)) old else (gauges + Metric.entries).first { it !in all && fits(from, it) }
+        return all.mapIndexed { i, m -> if (i == slot) metric else if (i == from) other else m }
+    }
+}
+
+/** A named set of gauges for one [Page]. */
+data class Dashboard(val name: String, val gauges: List<Metric>) {
     companion object {
-        val STANDARD = listOf(Metric.OIL, Metric.COOLANT, Metric.BATTERY, Metric.INTAKE, Metric.BOOST)
         const val NAME_LENGTH = 16
         fun cleanName(text: String) = text.filterNot { it.isISOControl() }.take(NAME_LENGTH).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
     }
 }
 
-/** The saved dashboards, never empty, and which of them is in use. */
-data class Dashboards(val all: List<Dashboard> = listOf(Dashboard("Daily")), val used: Int = 0) {
+/** The saved dashboards of a page, never empty, and which of them is in use. */
+data class Dashboards(val all: List<Dashboard>, val used: Int = 0) {
+    constructor(page: Page) : this(listOf(Dashboard(page.title, page.gauges)))
+
     val current get() = all[used]
 
     fun replace(index: Int, board: Dashboard) = copy(all = all.mapIndexed { i, b -> if (i == index) board else b })
@@ -37,15 +59,15 @@ data class Dashboards(val all: List<Dashboard> = listOf(Dashboard("Daily")), val
     companion object {
         const val MOST = 20
 
-        /** Reads [save]'s text. Gauges that make no sense become the standard ones, and unusable lines are left out. */
-        fun load(text: String?): Dashboards {
+        /** Reads [save]'s text. Gauges that make no sense become the original ones, and unusable lines are left out. */
+        fun load(text: String?, page: Page): Dashboards {
             val lines = text.orEmpty().split("\n")
             val all = lines.drop(1).mapNotNull { line ->
                 val name = Dashboard.cleanName(line.substringAfter('\t', "")).trim()
                 val gauges = line.substringBefore('\t').split(",").mapNotNull { n -> Metric.entries.firstOrNull { it.name == n } }
-                if (name.isEmpty()) null else Dashboard(name, if (gauges.size == 5 && gauges.toSet().size == 5) gauges else Dashboard.STANDARD)
+                if (name.isEmpty()) null else Dashboard(name, if (page.accepts(gauges)) gauges else page.gauges)
             }.take(MOST)
-            return if (all.isEmpty()) Dashboards() else Dashboards(all, lines[0].toIntOrNull()?.takeIf { it in all.indices } ?: 0)
+            return if (all.isEmpty()) Dashboards(page) else Dashboards(all, lines[0].toIntOrNull()?.takeIf { it in all.indices } ?: 0)
         }
     }
 }
@@ -64,8 +86,8 @@ sealed interface EditStep {
  * Editing works on a draft. Done saves it to the dashboard in use; "Save as new" saves it
  * under a new name and leaves the old dashboard as it was.
  */
-class DashboardEditor(stored: String?, private val store: (String) -> Unit) {
-    var saved by mutableStateOf(Dashboards.load(stored))
+class DashboardEditor(val page: Page, stored: String?, private val store: (String) -> Unit) {
+    var saved by mutableStateOf(Dashboards.load(stored, page))
         private set
     /** Null when not editing. */
     var step by mutableStateOf<EditStep?>(null)
@@ -85,8 +107,8 @@ class DashboardEditor(stored: String?, private val store: (String) -> Unit) {
     fun done() { keepDraft(); step = null }
     fun go(next: EditStep) { if (step != null) step = next }
 
-    fun put(slot: Int, metric: Metric) { draft = shown.with(slot, metric); step = EditStep.Gauges }
-    fun reset() { draft = shown.copy(gauges = Dashboard.STANDARD); step = EditStep.Gauges }
+    fun put(slot: Int, metric: Metric) { draft = shown.copy(gauges = page.put(shown.gauges, slot, metric)); step = EditStep.Gauges }
+    fun reset() { draft = shown.copy(gauges = page.gauges); step = EditStep.Gauges }
 
     fun use(index: Int) { keepDraft(); save(saved.copy(used = index)); step = null }
     fun editBoard(index: Int) { if (index != saved.used) use(index).also { edit() } else step = EditStep.Gauges }

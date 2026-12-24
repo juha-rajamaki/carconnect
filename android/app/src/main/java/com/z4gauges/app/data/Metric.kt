@@ -1,6 +1,7 @@
 package com.z4gauges.app.data
 
 import com.z4gauges.app.Live
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /** INFO is a value without good or bad limits. */
@@ -13,6 +14,8 @@ enum class Tone { COLD, INFO, NORMAL, BAD }
 enum class Metric(
     val label: String, val unit: String, val decimals: Int, val min: Float, val max: Float, val step: Float,
     val redFrom: Float? = null, val bigDecimals: Int = decimals, val per: Float = 1f,
+    /** False for gauges that need more room than one line of text. */
+    val small: Boolean = true,
     private val tone: (Float) -> Tone = { Tone.NORMAL }, val value: (Live) -> Float?,
 ) {
     OIL("Engine oil", "°C", 0, 20f, 160f, 20f, OilLimits.HOT, tone = {
@@ -22,9 +25,15 @@ enum class Metric(
     INTAKE("Intake air", "°C", 0, -20f, 80f, 20f, tone = { Tone.INFO }, value = { it.now[Channel.INTAKE] }),
     BATTERY("Battery", "V", 1, 10f, 16f, 1f, tone = { if (it < 11.8f || it > 15.2f) Tone.BAD else Tone.NORMAL }, value = { it.now[Channel.BATTERY] }),
     BOOST("Boost", "bar", 1, -1f, 1.5f, 0.5f, bigDecimals = 2, tone = { Tone.INFO }, value = { it.now[Channel.BOOST] }),
+    WEATHER("Weather", "°C", 0, -40f, 40f, 20f, tone = { Tone.INFO }, value = { it.weather?.temperature }),
+    MUSIC("Music", "", 0, 0f, 4f, 1f, small = false, value = { null }),
     PEAK_BOOST("Peak boost", "bar", 1, -1f, 1.5f, 0.5f, bigDecimals = 2, value = { it.peaks.boost }),
     SPEED("Speed", "km/h", 0, 0f, 280f, 40f, value = { it.now.speed }),
     RPM("Engine speed", "rpm", 0, 0f, 8000f, 1000f, 7000f, per = 1000f, tone = { if (it >= 7000f) Tone.BAD else Tone.NORMAL }, value = { it.now.rpm }),
+    PEAK_RPM("Peak revs", "rpm", 0, 0f, 8000f, 1000f, 7000f, per = 1000f, value = { it.peaks.rpm }),
+    LAUNCH("0–100 km/h", "s", 1, 0f, 20f, 4f, value = { it.timer }),
+    G_FORCE("G-force", "g", 2, 0f, 1.5f, 0.5f, small = false, value = { hypot(it.now.gLateral, it.now.gForward) }),
+    PEAK_G("Peak force", "g", 2, 0f, 1.5f, 0.5f, value = { it.peaks.g }),
     LOAD("Engine load", "%", 0, 0f, 100f, 20f, tone = { Tone.INFO }, value = { it.now[Channel.LOAD] }),
     THROTTLE("Throttle", "%", 0, 0f, 100f, 20f, tone = { Tone.INFO }, value = { it.now[Channel.THROTTLE] }),
     TIMING("Ignition timing", "°", 0, -20f, 40f, 10f, bigDecimals = 1, tone = { Tone.INFO }, value = { it.now[Channel.TIMING] }),
@@ -46,7 +55,7 @@ enum class Metric(
 
     fun text(v: Float?, big: Boolean = false): String = when {
         v == null -> NONE
-        this == RPM -> ((v / 10).roundToInt() * 10).toString()
+        this == RPM || this == PEAK_RPM -> ((v / 10).roundToInt() * 10).toString()
         this == TRIP_TIME -> "%d:%02d".format(java.util.Locale.ROOT, v.toInt() / 60, v.toInt() % 60)
         this == TRIP_DISTANCE && v >= 99.95f -> number(v, 0)
         else -> number(v, if (big) bigDecimals else decimals)

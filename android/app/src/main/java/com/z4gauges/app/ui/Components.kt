@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -70,12 +71,53 @@ fun CutButton(
     contentAlignment = Alignment.Center,
 ) { Title(text, size, color = ink) }
 
-private val TABS = listOf(Screen.CONNECT to "Car", Screen.DAILY to "Daily", Screen.SPORT to "Sport", Screen.DATA to "Data")
+/** Square button with a drawn picture. [label] is read aloud by TalkBack. */
+@Composable
+fun IconButton(label: String, modifier: Modifier, icon: Dp, fill: Color = Z4.Button, enabled: Boolean = true, onClick: () -> Unit, draw: DrawScope.() -> Unit) = Box(
+    modifier.clip(CutShape(12.dp)).background(fill)
+        // Without clickable, a tap goes on to whatever is behind.
+        .then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+        .semantics { contentDescription = label },
+    Alignment.Center,
+) { Canvas(Modifier.size(icon), draw) }
+
+fun DrawScope.gear() {
+    val r = size.minDimension / 2
+    repeat(8) { i -> rotate(i * 45f) { drawRect(Z4.White, Offset(center.x - r * 0.2f, center.y - r), Size(r * 0.4f, r * 0.5f)) } }
+    drawCircle(Z4.White, r * 0.56f, style = Stroke(r * 0.36f))
+}
+
+fun DrawScope.pencil() {
+    val s = size.minDimension
+    rotate(45f) {
+        drawRect(Z4.White, Offset(s * 0.38f, -s * 0.08f), Size(s * 0.24f, s * 0.17f))
+        drawRect(Z4.White, Offset(s * 0.38f, s * 0.14f), Size(s * 0.24f, s * 0.6f))
+        drawPath(Path().apply { moveTo(s * 0.38f, s * 0.79f); lineTo(s * 0.62f, s * 0.79f); lineTo(s * 0.5f, s * 1.06f); close() }, Z4.White)
+    }
+}
+
+private val TABS = listOf(Screen.DAILY to "Daily", Screen.SPORT to "Sport", Screen.TRACK to "Track", Screen.DATA to "Data")
 
 @Composable
 private fun Tab(screen: Screen, label: String, on: Boolean, size: Int, modifier: Modifier, open: (Screen) -> Unit) = CutButton(
     label, modifier.semantics { selected = on }, size, if (on) Z4.Yellow else Z4.Button, if (on) Z4.Ground else Z4.White,
 ) { open(screen) }
+
+/** The way back to the car picture, in the top left corner of every gauge screen. */
+@Composable
+fun BackArrow(modifier: Modifier, open: (Screen) -> Unit) = Panel(
+    modifier.clip(CutShape(12.dp)).clickable(role = Role.Button) { open(Screen.CONNECT) }.semantics { contentDescription = "Back to the car" }, 12.dp,
+) {
+    Canvas(Modifier.align(Alignment.Center).size(if (LocalCompact.current) 42.dp else 54.dp, if (LocalCompact.current) 29.dp else 37.dp)) {
+        // Every end is cut at 45 degrees, like the corners of the panels.
+        val u = size.width / 64
+        val points = listOf(0 to 22, 22 to 0, 36 to 0, 19.5f to 16.5f, 64 to 16.5f, 53 to 27.5f, 19.5f to 27.5f, 36 to 44, 22 to 44)
+        drawPath(Path().apply {
+            points.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x.toFloat() * u, y.toFloat() * u) else lineTo(x.toFloat() * u, y.toFloat() * u) }
+            close()
+        }, Z4.Yellow)
+    }
+}
 
 @Composable
 fun BottomTabs(current: Screen, open: (Screen) -> Unit) =

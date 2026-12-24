@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.z4gauges.app.R
 
@@ -56,11 +57,11 @@ fun labelStyle(size: Int, color: Color = Z4.Grey) = TextStyle(
 
 @Composable
 fun Title(text: String, size: Int, modifier: Modifier = Modifier, color: Color = Z4.White, align: TextAlign = TextAlign.Start, lines: Int = 1) =
-    BasicText(text, modifier, titleStyle(size, color).copy(textAlign = align), maxLines = lines, softWrap = lines > 1)
+    BasicText(text, modifier, titleStyle(size, color).copy(textAlign = align), overflow = TextOverflow.Ellipsis, maxLines = lines, softWrap = lines > 1)
 
 @Composable
 fun Label(text: String, size: Int, modifier: Modifier = Modifier, color: Color = Z4.Grey, align: TextAlign = TextAlign.Start, lines: Int = 1) =
-    BasicText(text, modifier, labelStyle(size, color).copy(textAlign = align), maxLines = lines, softWrap = lines > 1)
+    BasicText(text, modifier, labelStyle(size, color).copy(textAlign = align), overflow = TextOverflow.Ellipsis, maxLines = lines, softWrap = lines > 1)
 
 /** Units use the title face: its degree sign is clearer than the label face's. */
 @Composable

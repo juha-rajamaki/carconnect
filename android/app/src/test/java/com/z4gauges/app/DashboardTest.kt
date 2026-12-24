@@ -7,24 +7,36 @@ import org.junit.Test
 
 class DashboardTest {
     private var stored: String? = null
-    private fun editor() = DashboardEditor(stored) { stored = it }
+    private fun editor(page: Page = Page.DAILY) = DashboardEditor(page, stored) { stored = it }
 
     @Test fun startsWithTheOriginalGauges() {
         val e = editor()
-        assertEquals(listOf(OIL, COOLANT, BATTERY, INTAKE, BOOST), e.shown.gauges); assertNull(e.step)
+        assertEquals(listOf(OIL, WEATHER, COOLANT, FUEL_USE, MUSIC), e.shown.gauges); assertNull(e.step)
+        for (p in Page.entries) { assertTrue(p.title, p.accepts(p.gauges)); assertEquals(p.title, Dashboards(p).current.name) }
+        assertEquals(3, Page.entries.map { it.key }.toSet().size)
     }
 
     @Test fun aGaugeShownTwiceChangesPlaces() {
-        val b = Dashboard("a").with(0, BOOST)
-        assertEquals(listOf(BOOST, COOLANT, BATTERY, INTAKE, OIL), b.gauges)
-        assertEquals(b, b.with(0, BOOST)); assertEquals(SPEED, b.with(2, SPEED).gauges[2])
+        val p = Page.DAILY
+        val b = p.put(p.gauges, 0, MUSIC)
+        assertEquals(listOf(MUSIC, WEATHER, COOLANT, FUEL_USE, OIL), b)
+        assertEquals(b, p.put(b, 0, MUSIC)); assertEquals(SPEED, p.put(b, 2, SPEED)[2])
+    }
+
+    @Test fun largeGaugesStayOutOfSmallPlaces() {
+        val t = Page.TRACK
+        assertFalse(t.fits(3, MUSIC)); assertFalse(t.fits(7, G_FORCE)); assertTrue(t.fits(2, MUSIC)); assertTrue(Page.DAILY.fits(4, MUSIC))
+        val changed = t.put(t.gauges, 2, OIL)
+        assertEquals(OIL, changed[2]); assertTrue("$changed", t.accepts(changed)); assertFalse(G_FORCE in changed)
+        for (slot in t.gauges.indices) for (m in Metric.entries) if (t.fits(slot, m)) assertTrue("$slot $m", t.accepts(t.put(t.gauges, slot, m)))
+        assertEquals(t.gauges, Dashboards.load("0\nBOOST,SPEED,OIL,G_FORCE,LAUNCH,RPM,LOAD,COOLANT\tA", t).current.gauges)
     }
 
     @Test fun doneSavesAndSurvivesARestart() {
         editor().run { edit(); put(1, SPEED); assertNull("not before Done", stored); done() }
         assertEquals(SPEED, editor().shown.gauges[1])
         editor().run { edit(); reset(); done() }
-        assertEquals(Dashboard.STANDARD, editor().shown.gauges)
+        assertEquals(Page.DAILY.gauges, editor().shown.gauges)
     }
 
     @Test fun saveAsNewLeavesTheOldOneAlone() {
@@ -34,7 +46,7 @@ class DashboardTest {
         val e = editor()
         assertEquals(listOf("Daily", "Track"), e.saved.all.map { it.name }); assertEquals("Track", e.shown.name); assertEquals(RPM, e.shown.gauges[0])
         e.edit(); e.use(0)
-        assertEquals(Dashboard.STANDARD, e.shown.gauges); assertNull(e.step); assertEquals(0, editor().saved.used)
+        assertEquals(Page.DAILY.gauges, e.shown.gauges); assertNull(e.step); assertEquals(0, editor().saved.used)
     }
 
     @Test fun editsRenamesAndDeletes() {
@@ -49,14 +61,14 @@ class DashboardTest {
         assertEquals("Race", e.shown.name); assertEquals(LOAD, e.shown.gauges[1])
         e.delete(0); e.done()
         assertEquals("the last one stays", listOf("Race"), editor().saved.all.map { it.name })
-        assertEquals(1, Dashboards(List(3) { Dashboard("$it") }, 2).remove(0).used)
+        assertEquals(1, Dashboards(List(3) { Dashboard("$it", Page.DAILY.gauges) }, 2).remove(0).used)
     }
 
     @Test fun unfinishedChangesAreStoredInTheBackground() {
         val e = editor(); e.edit(); e.put(1, SPEED); e.keepSafe()
         assertEquals(SPEED, editor().shown.gauges[1])
         e.go(EditStep.Name(null, "New")); e.saveName()
-        assertEquals("the old one is still untouched", COOLANT, editor().saved.all[0].gauges[1])
+        assertEquals("the old one is still untouched", WEATHER, editor().saved.all[0].gauges[1])
         assertEquals("x".repeat(15), Dashboard.cleanName("x".repeat(15) + "\uD83D\uDE97"))
     }
 
@@ -68,11 +80,12 @@ class DashboardTest {
     }
 
     @Test fun brokenSavesFallBack() {
-        for (bad in listOf(null, "", "x", "9\n", "0\nOIL,OIL\t")) assertEquals(bad, Dashboards(), Dashboards.load(bad))
+        for (bad in listOf(null, "", "x", "9\n", "0\nOIL,OIL\t")) assertEquals(bad, Dashboards(Page.DAILY), Dashboards.load(bad, Page.DAILY))
         for (gauges in listOf("OIL,OIL,BOOST,LOAD,RPM", "OIL,GONE,BOOST,LOAD,RPM", ""))
-            assertEquals(Dashboards(listOf(Dashboard("A"))), Dashboards.load("7\n$gauges\tA"))
-        val many = Dashboards(listOf(Dashboard("Tab, ä"), Dashboard("B").with(3, OUTSIDE)), 1)
-        assertEquals(many, Dashboards.load(many.save()))
+            assertEquals(Dashboards(listOf(Dashboard("A", Page.DAILY.gauges))), Dashboards.load("7\n$gauges\tA", Page.DAILY))
+        assertEquals("saved by an older version", listOf(OIL, COOLANT, BATTERY, INTAKE, BOOST), Dashboards.load("0\nOIL,COOLANT,BATTERY,INTAKE,BOOST\tDaily", Page.DAILY).current.gauges)
+        val many = Dashboards(listOf(Dashboard("Tab, ä", Page.DAILY.gauges), Dashboard("B", listOf(OIL, SPEED, RPM, OUTSIDE, MUSIC))), 1)
+        assertEquals(many, Dashboards.load(many.save(), Page.DAILY))
         assertEquals("ab", Dashboard.cleanName("a\n\tb")); assertEquals(16, Dashboard.cleanName("x".repeat(99)).length)
     }
 
@@ -99,5 +112,20 @@ class DashboardTest {
         assertEquals(listOf("20", "40", "60", "80", "100", "120", "140", "160"), OIL.scale); assertEquals(28, OIL.segments)
         assertEquals(listOf("−1", "−0.5", "0", "0.5", "1", "1.5"), BOOST.scale); assertEquals(25, BOOST.segments)
         for (m in Metric.entries) { assertTrue(m.name, m.scale.size in 4..9); assertEquals(0, m.segments % (m.scale.size - 1)) }
+    }
+
+    @Test fun readsTheWeather() {
+        val w = Weather.parse("""{"current":{"temperature_2m":-4.2,"weather_code":71,"is_day":0,"wind_speed_10m":2.3}}""")!!
+        assertEquals(Weather(-4.2f, 2.3f, "Light snow", Sky.SNOW, true), w)
+        assertNull(Weather.parse("""{"current":{"temperature_2m":4,"weather_code":999}}""")!!.wind)
+        for (bad in listOf("", "x", "[]", "{}", "{\"current\":{}}", "{\"current\":{\"temperature_2m\":999,\"weather_code\":0}}", "{\"current\":{\"temperature_2m\":null,\"weather_code\":0}}"))
+            assertNull(bad, Weather.parse(bad))
+        for (code in listOf(0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 97, 99))
+            assertNotEquals("$code", "Weather", Weather.describe(code).first)
+    }
+
+    @Test fun onlyARoughPositionIsSent() {
+        val a = Weather.address(61.23456, -149.98765)
+        assertTrue(a, "latitude=61.2&longitude=-150.0&" in a); assertFalse("61.23" in a); assertTrue(a.startsWith("https://"))
     }
 }

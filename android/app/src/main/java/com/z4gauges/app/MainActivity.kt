@@ -1,11 +1,14 @@
 package com.z4gauges.app
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -21,6 +24,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -37,15 +45,17 @@ import com.z4gauges.app.data.EditStep
 import com.z4gauges.app.ui.AlertScreen
 import com.z4gauges.app.ui.BoardsScreen
 import com.z4gauges.app.ui.ConnectScreen
-import com.z4gauges.app.ui.DailyScreen
+import com.z4gauges.app.ui.DashboardScreen
 import com.z4gauges.app.ui.DataScreen
 import com.z4gauges.app.ui.EngineScreen
+import com.z4gauges.app.ui.Extras
 import com.z4gauges.app.ui.LocalCompact
+import com.z4gauges.app.ui.LocalExtras
 import com.z4gauges.app.ui.NameScreen
 import com.z4gauges.app.ui.PickScreen
 import com.z4gauges.app.ui.ReportScreen
 import com.z4gauges.app.ui.SettingsScreen
-import com.z4gauges.app.ui.SportScreen
+import com.z4gauges.app.ui.TrackScreen
 import com.z4gauges.app.ui.carbon
 
 class MainActivity : ComponentActivity() {
@@ -96,7 +106,21 @@ private fun Screens(vm: GaugeViewModel) {
     LaunchedEffect(active, vm.connection.attempt, owner) {
         if (active) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.run() }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.editor.keepSafe() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.music.start() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.editor.keepSafe(); vm.music.stop() }
+    var weatherTry by remember { mutableIntStateOf(0) }
+    var refused by remember { mutableStateOf(false) }
+    LaunchedEffect(vm.weatherShown, weatherTry, owner) {
+        if (vm.weatherShown) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.weather.run() }
+    }
+    val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refused = !it; weatherTry++ }
+    // After a refusal Android may not ask again, so the next tap opens the app's settings.
+    val extras = remember(vm, context, location) { Extras(vm.music, vm.weather, onWeather = {
+        vm.weather.accept()
+        if (vm.weather.allowed) weatherTry++
+        else if (refused) openSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        else location.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }, onSong = { openSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }) }
     // Without the permission the connection screen explains what is missing.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.connect(simulate = false) }
     val connectCar = {
@@ -114,11 +138,11 @@ private fun Screens(vm: GaugeViewModel) {
             else -> vm.open(Screen.DAILY)
         }
     }
-    val live = if (vm.screen == Screen.SPORT) vm.live else vm.calm
+    val live = if (vm.screen == Screen.TRACK) vm.live else vm.calm
     val report = vm.report
     val step = vm.editor.step
     val safe = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)
-    when {
+    CompositionLocalProvider(LocalExtras provides extras) { when {
         vm.screen == Screen.ENGINE -> EngineScreen(safe, onSettings = vm::openSettings, onConnect = connectCar)
         // The oil alert and the car check report come before settings and the connection screen.
         vm.screen == Screen.SETTINGS && !vm.alert && report == null -> SettingsScreen(safe, vm.car, vm::choose, vm::closeSettings)
@@ -132,11 +156,15 @@ private fun Screens(vm: GaugeViewModel) {
         step is EditStep.Pick -> PickScreen(live, vm.editor, step.slot, safe)
         step is EditStep.Boards -> BoardsScreen(vm.editor, step, safe)
         step is EditStep.Name -> NameScreen(vm.editor, step, safe)
-        vm.screen == Screen.DAILY -> DailyScreen(live, vm.editor, vm.sourceName, vm.connection.problem, safe, vm::open)
-        vm.screen == Screen.SPORT -> SportScreen(live, safe, vm::resetPeaks, vm::open)
+        vm.screen == Screen.DAILY || vm.screen == Screen.SPORT -> DashboardScreen(live, vm.screen, vm.editor, vm.sourceName, vm.connection.problem, safe, vm::open)
+        vm.screen == Screen.TRACK -> TrackScreen(live, vm.editor, safe, vm::resetPeaks, vm::open)
         vm.simulated -> DataScreen(live, safe, "Test alert", vm::testAlert, vm::open)
         else -> DataScreen(live, safe, if (vm.checking) "Checking" else "Car check", vm::askCheck, vm::open)
-    }
+    } }
+}
+
+private fun openSettings(context: Context, page: String, data: Uri? = null) {
+    try { context.startActivity(Intent(page, data)) } catch (_: ActivityNotFoundException) { /* this device has no such page */ }
 }
 
 private fun share(context: Context, text: String) {
