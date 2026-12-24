@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -181,13 +182,14 @@ fun DrawScope.octagon(center: Offset, radius: Float): Path = Path().apply {
     close()
 }
 
-/** Faceted 270 degree gauge in an octagon. Drawn in a 400x400 space and scaled to [side]. */
+/** Faceted 270 degree gauge in an octagon. Drawn in a 400x400 space and scaled to [side]. [value] and [redFrom] are fractions of the scale. */
 @Composable
 fun Gauge(
-    label: String, text: String, unit: String, value: Float?, min: Float, max: Float, scale: List<String>,
+    label: String, text: String, unit: String, value: Float?, scale: List<String>,
     segments: Int, color: Color, side: Dp, textSize: Int, redFrom: Float? = null,
+    second: Pair<String, String>? = null,
 ) {
-    val fraction = if (value == null) 0f else ((value - min) / (max - min)).coerceIn(0f, 1f)
+    val fraction = value?.coerceIn(0f, 1f) ?: 0f
     val measurer = rememberTextMeasurer()
     val path = remember { Path() }
     val k = side.value / 400f
@@ -229,6 +231,11 @@ fun Gauge(
             Label(label, (21 * k).toInt().coerceAtLeast(20))
             Title(text, textSize)
             UnitText(unit, (19 * k).toInt().coerceAtLeast(18))
+        }
+        // Another value and its unit, in the open end of the dial.
+        if (second != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = side * 0.075f), Arrangement.spacedBy((7 * k).dp)) {
+            Title(second.first, (50 * k).toInt(), Modifier.alignByBaseline())
+            UnitText(second.second, (19 * k).toInt().coerceAtLeast(16), Modifier.alignByBaseline())
         }
     }
 }

@@ -71,7 +71,8 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
     val compact = LocalCompact.current
     val gap = if (compact) 8.dp else 12.dp
     val chosen = editor.shown.gauges[slot]
-    Page(modifier, "Change ${chosen.label.replaceFirstChar { it.lowercase() }}", {
+    val units = LocalUnits.current
+    Page(modifier, "Change ${chosen.name(units).replaceFirstChar { it.lowercase() }}", {
         PageButton("Reset all") { editor.reset() }
         PageButton("Cancel") { editor.back() }
     }) {
@@ -87,12 +88,12 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
                             Arrangement.SpaceBetween, Alignment.CenterVertically,
                         ) {
                             val ink = if (on) Z4.Ground else Z4.White
-                            Label(m.label, if (compact) 20 else 28, color = ink)
+                            Label(m.name(units), if (compact) 20 else 28, color = ink)
                             val text = when {
-                                v != null -> if (m.unit == "h:mm") m.text(v) else "${m.text(v)} ${m.unit}"
+                                v != null -> if (m.unit == "h:mm") m.text(v) else "${m.text(v, units = units)} ${units.name(m.unit)}"
                                 m == Metric.MUSIC -> "Buttons"
                                 m == Metric.LAUNCH -> "Not timed yet"
-                                m == Metric.FUEL_USE && live.now.fuelRate != null -> "After 0.5 km"
+                                m == Metric.FUEL_USE && live.now.fuelRate != null -> "After ${units.text(0.5f, "km", 1)} ${units.name("km")}"
                                 else -> "No data"
                             }
                             UnitText(text, if (compact) 17 else 22, color = if (on) Z4.Ground else if (v == null) Z4.Grey else Z4.Cyan)
@@ -122,7 +123,8 @@ fun BoardsScreen(editor: DashboardEditor, step: EditStep.Boards, modifier: Modif
                         .border(if (on) 4.dp else 2.dp, if (on) Z4.Yellow else Z4.Line, shape),
                     Arrangement.spacedBy(if (compact) 8.dp else 12.dp), Alignment.CenterVertically,
                 ) {
-                    val gauges = (if (on) editor.shown else b).gauges.joinToString { it.label }
+                    val units = LocalUnits.current
+                    val gauges = (if (on) editor.shown else b).gauges.joinToString { it.name(units) }
                     Column(
                         Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = "Use this dashboard", role = Role.Button) { editor.use(i) }
                             .padding(start = if (compact) 16.dp else 26.dp),

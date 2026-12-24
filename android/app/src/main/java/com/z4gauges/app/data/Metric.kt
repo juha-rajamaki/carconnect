@@ -51,20 +51,26 @@ enum class Metric(
     fun tone(v: Float) = tone.invoke(v)
 
     /** The name, with a warning when the road may be icy. */
-    fun title(v: Float?) = if (this == OUTSIDE && v != null && v <= ICE) "Ice risk outside" else label
+    fun title(v: Float?, units: Units = Units()) = if (this == OUTSIDE && v != null && v <= ICE) "Ice risk outside" else name(units)
 
-    fun text(v: Float?, big: Boolean = false): String = when {
-        v == null -> NONE
-        this == RPM || this == PEAK_RPM -> ((v / 10).roundToInt() * 10).toString()
-        this == TRIP_TIME -> "%d:%02d".format(java.util.Locale.ROOT, v.toInt() / 60, v.toInt() % 60)
-        this == TRIP_DISTANCE && v >= 99.95f -> number(v, 0)
-        else -> number(v, if (big) bigDecimals else decimals)
+    /** The name alone. The acceleration time is to 60 mph when miles are in use. */
+    fun name(units: Units) = if (this == LAUNCH && units.miles) "0–60 mph" else label
+
+    /** [value] is in the units of this class, and the text in [units]. */
+    fun text(value: Float?, big: Boolean = false, units: Units = Units()): String {
+        val v = units.convert(value ?: return NONE, unit)
+        return when {
+            this == RPM || this == PEAK_RPM -> ((v / 10).roundToInt() * 10).toString()
+            this == TRIP_TIME -> "%d:%02d".format(java.util.Locale.ROOT, v.toInt() / 60, v.toInt() % 60)
+            this == TRIP_DISTANCE && v >= 99.95f -> number(v, 0)
+            else -> units.text(value, unit, if (big) bigDecimals else decimals)
+        }
     }
 
     /** Numbers around the big gauge. */
-    val scale: List<String> get() = (0..((max - min) / step).roundToInt()).map { scaleText((min + it * step) / per) }
+    fun scale(units: Units = Units()): List<String> = Dial(this, units).run { (0..((max - min) / step).roundToInt()).map { scaleText((min + it * step) / per) } }
     /** Blocks on the big gauge: about 26, and always a whole number between two scale numbers. */
-    val segments: Int get() { val gaps = scale.size - 1; return gaps * (26f / gaps).roundToInt() }
+    fun segments(units: Units = Units()): Int { val gaps = scale(units).size - 1; return gaps * (26f / gaps).roundToInt() }
 
     companion object {
         /** Ice is possible at this outside temperature or colder, in °C. */

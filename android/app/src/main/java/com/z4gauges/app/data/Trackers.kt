@@ -33,10 +33,10 @@ class OilAlarm {
 }
 
 /**
- * Times 0–100 km/h from standstill and keeps the last result until the next start.
+ * Times from standstill to [target], in km/h, and keeps the last result until the next start.
  * A run is dropped when the car slows down or takes too long.
  */
-class LaunchTimer {
+class LaunchTimer(private val target: Float = 100f) {
     var seconds: Float? = null
         private set
     var finished = false
@@ -50,7 +50,7 @@ class LaunchTimer {
         top = maxOf(top, speed)
         if (speed < top - 5f || timeMs - start > 30_000) { startMs = null; seconds = null; return }
         seconds = (timeMs - start) / 1000f
-        finished = speed >= 100f
+        finished = speed >= target
         if (finished) startMs = null
     }
 }

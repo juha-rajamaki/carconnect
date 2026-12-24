@@ -11,7 +11,7 @@ class DashboardTest {
 
     @Test fun startsWithTheOriginalGauges() {
         val e = editor()
-        assertEquals(listOf(OIL, WEATHER, COOLANT, FUEL_USE, MUSIC), e.shown.gauges); assertNull(e.step)
+        assertEquals(listOf(RPM, BATTERY, WEATHER, FUEL_LEVEL, MUSIC), e.shown.gauges); assertNull(e.step)
         for (p in Page.entries) { assertTrue(p.title, p.accepts(p.gauges)); assertEquals(p.title, Dashboards(p).current.name) }
         assertEquals(3, Page.entries.map { it.key }.toSet().size)
     }
@@ -19,7 +19,7 @@ class DashboardTest {
     @Test fun aGaugeShownTwiceChangesPlaces() {
         val p = Page.DAILY
         val b = p.put(p.gauges, 0, MUSIC)
-        assertEquals(listOf(MUSIC, WEATHER, COOLANT, FUEL_USE, OIL), b)
+        assertEquals(listOf(MUSIC, BATTERY, WEATHER, FUEL_LEVEL, RPM), b)
         assertEquals(b, p.put(b, 0, MUSIC)); assertEquals(SPEED, p.put(b, 2, SPEED)[2])
     }
 
@@ -41,10 +41,10 @@ class DashboardTest {
 
     @Test fun saveAsNewLeavesTheOldOneAlone() {
         editor().run {
-            edit(); put(0, RPM); go(EditStep.Boards()); go(EditStep.Name(null, "")); type(" Track "); saveName(); done()
+            edit(); put(0, SPEED); go(EditStep.Boards()); go(EditStep.Name(null, "")); type(" Track "); saveName(); done()
         }
         val e = editor()
-        assertEquals(listOf("Daily", "Track"), e.saved.all.map { it.name }); assertEquals("Track", e.shown.name); assertEquals(RPM, e.shown.gauges[0])
+        assertEquals(listOf("Daily", "Track"), e.saved.all.map { it.name }); assertEquals("Track", e.shown.name); assertEquals(SPEED, e.shown.gauges[0])
         e.edit(); e.use(0)
         assertEquals(Page.DAILY.gauges, e.shown.gauges); assertNull(e.step); assertEquals(0, editor().saved.used)
     }
@@ -68,7 +68,7 @@ class DashboardTest {
         val e = editor(); e.edit(); e.put(1, SPEED); e.keepSafe()
         assertEquals(SPEED, editor().shown.gauges[1])
         e.go(EditStep.Name(null, "New")); e.saveName()
-        assertEquals("the old one is still untouched", WEATHER, editor().saved.all[0].gauges[1])
+        assertEquals("the old one is still untouched", BATTERY, editor().saved.all[0].gauges[1])
         assertEquals("x".repeat(15), Dashboard.cleanName("x".repeat(15) + "\uD83D\uDE97"))
     }
 
@@ -109,9 +109,9 @@ class DashboardTest {
         assertEquals("Outside", OUTSIDE.title(3.1f)); assertEquals("Outside", OUTSIDE.title(null))
         assertEquals("1:05", TRIP_TIME.text(65.9f)); assertEquals("6350", RPM.text(6354f)); assertEquals("–", FUEL_USE.text(null))
         assertEquals("99.9", TRIP_DISTANCE.text(99.9f)); assertEquals("100", TRIP_DISTANCE.text(99.97f))
-        assertEquals(listOf("20", "40", "60", "80", "100", "120", "140", "160"), OIL.scale); assertEquals(28, OIL.segments)
-        assertEquals(listOf("−1", "−0.5", "0", "0.5", "1", "1.5"), BOOST.scale); assertEquals(25, BOOST.segments)
-        for (m in Metric.entries) { assertTrue(m.name, m.scale.size in 4..9); assertEquals(0, m.segments % (m.scale.size - 1)) }
+        assertEquals(listOf("20", "40", "60", "80", "100", "120", "140", "160"), OIL.scale()); assertEquals(28, OIL.segments())
+        assertEquals(listOf("−1", "−0.5", "0", "0.5", "1", "1.5"), BOOST.scale()); assertEquals(25, BOOST.segments())
+        for (m in Metric.entries) { assertTrue(m.name, m.scale().size in 4..9); assertEquals(0, m.segments() % (m.scale().size - 1)) }
     }
 
     @Test fun readsTheWeather() {
@@ -127,5 +127,37 @@ class DashboardTest {
     @Test fun onlyARoughPositionIsSent() {
         val a = Weather.address(61.23456, -149.98765)
         assertTrue(a, "latitude=61.2&longitude=-150.0&" in a); assertFalse("61.23" in a); assertTrue(a.startsWith("https://"))
+    }
+
+    @Test fun milesAndFahrenheit() {
+        val us = Units(miles = true, fahrenheit = true)
+        assertEquals("62", SPEED.text(100f, units = us)); assertEquals("266", OIL.text(130f, units = us)); assertEquals("−40", OUTSIDE.text(-40f, units = us))
+        assertEquals("6.2", TRIP_DISTANCE.text(10f, units = us)); assertEquals("14.1", BATTERY.text(14.1f, units = us)); assertEquals("–", OIL.text(null, units = us))
+        assertEquals("212 °F", Channel.OIL.format(100f, us)); assertEquals("100 °C", Channel.OIL.format(100f)); assertEquals("0.50 bar", Channel.BOOST.format(0.5f, us))
+        assertEquals("22 mph", us.text(10f, "m/s", 0) + " " + us.name("m/s"))
+        assertEquals("only one changed", "km/h", Units(fahrenheit = true).name("km/h"))
+        assertEquals("the limit does not move", Tone.BAD, OUTSIDE.tone(3f))
+        for (m in Metric.entries) {
+            val dial = Dial(m, us)
+            assertTrue("$m", m.scale(us).size in 4..10); assertEquals(0, m.segments(us) % (m.scale(us).size - 1))
+            assertTrue("$m", dial.fraction(m.min) >= 0f && dial.fraction(m.max) <= 1f)
+            assertEquals("$m", 0.5f, Dial(m, Units()).fraction((m.min + m.max) / 2), 0.001f)
+        }
+        assertEquals(listOf("40", "80", "120", "160", "200", "240", "280", "320"), OIL.scale(us)); assertEquals("180", SPEED.scale(us).last())
+    }
+
+    @Test fun psiMpgAndSixty() {
+        val us = Units(miles = true, psi = true, fuel = FuelUnit.MPG_US); val uk = Units(fuel = FuelUnit.MPG_UK)
+        assertEquals("14.5", BOOST.text(1f, big = true, us)); assertEquals("15", BOOST.text(1f, units = us)); assertEquals("73", FUEL_LOW.text(5f, units = us))
+        assertEquals("14.5 psi", Channel.BOOST.format(1f, us)); assertEquals("9.5°", Channel.TIMING.format(9.5f, us)); assertEquals("60 %", Channel.LOAD.format(60f, us))
+        assertEquals("23.5", FUEL_USE.text(10f, units = us)); assertEquals("28.2", FUEL_USE.text(10f, units = uk)); assertEquals("mpg", uk.name("l/100"))
+        assertEquals("no fuel used", "–", FUEL_USE.text(0f, units = us)); assertEquals("–", FUEL_USE.text(null, units = us))
+        assertEquals("0–60 mph", LAUNCH.title(null, us)); assertEquals("0–100 km/h", LAUNCH.title(null, uk))
+        for (m in Metric.entries) { assertTrue("$m", m.scale(us).size in 4..10); assertEquals(0, m.segments(us) % (m.scale(us).size - 1)) }
+        for (m in listOf(BOOST, FUEL_LOW, FUEL_HIGH)) assertTrue("$m", Dial(m, us).fraction(m.min) >= 0f && Dial(m, us).fraction(m.max) <= 1f)
+        assertEquals(listOf("−15", "−10", "−5", "0", "5", "10", "15", "20", "25"), BOOST.scale(us))
+        val timer = LaunchTimer(us.launchSpeed)
+        timer.update(0f, 0); timer.update(96f, 4000); assertFalse(timer.finished); timer.update(97f, 4100)
+        assertTrue(timer.finished); assertEquals(4.1f, timer.seconds!!, 0.001f)
     }
 }

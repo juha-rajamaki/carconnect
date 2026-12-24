@@ -15,16 +15,19 @@ The pictures show the simulated drive.
 
 **Simulated drive** starts a demo that needs no car.
 
-## 2. Change the car picture
+## 2. Settings
 
-Press the gear and choose a car from the list. This only changes the picture, not the gauges.
+Press the gear.
+
+- **Choose your car** only changes the picture, not the gauges.
+- **Units** sets speed (km/h or mph), temperature (°C or °F), pressure (bar or psi) and fuel use (l/100 km, or miles per US or UK gallon). Trip distance and wind follow the speed. With mph, the acceleration time is 0–60 mph instead of 0–100 km/h.
 
 ![Settings](screenshots/settings.webp)
 ![Red car](screenshots/car-red.webp)
 
 ## 3. Daily
 
-For calm driving: engine oil, weather, coolant, average fuel and music. The bar shows the engine's state: cold, warming up, ready or too hot. If the connection is lost, the same bar tells you why, and the app keeps trying to reconnect.
+For calm driving: engine speed with the driving speed below it, battery, weather, fuel level and music. The bar shows the engine's state: cold, warming up, ready or too hot. If the connection is lost, the same bar tells you why, and the app keeps trying to reconnect.
 
 ![Daily](screenshots/daily.webp)
 

@@ -49,9 +49,10 @@ import com.z4gauges.app.Connection
 import com.z4gauges.app.data.Car
 import com.z4gauges.app.data.Channel
 import com.z4gauges.app.data.Engine
+import com.z4gauges.app.data.FuelUnit
 import com.z4gauges.app.data.OilLimits
+import com.z4gauges.app.data.Units
 import com.z4gauges.app.data.Readings
-import com.z4gauges.app.data.number
 
 // ---------- Engine choice
 
@@ -89,7 +90,7 @@ private fun EngineCard(engine: Engine, modifier: Modifier, onConnect: () -> Unit
             Label(engine.kind, if (compact) 20 else 26, color = sub)
         }
         Column {
-            Spec("Daily", "Oil temperature", ink, sub)
+            Spec("Daily", "Engine speed", ink, sub)
             Spec("Sport", engine.sportGauge, ink, sub)
         }
         CutButton(
@@ -115,7 +116,7 @@ private fun Spec(name: String, value: String, ink: Color, sub: Color) {
 private fun GearButton(side: Dp, onClick: () -> Unit) = IconButton("Settings", Modifier.size(side), side * 0.6f, onClick = onClick) { gear() }
 
 @Composable
-fun SettingsScreen(modifier: Modifier, chosen: Car, choose: (Car) -> Unit, onDone: () -> Unit) {
+fun SettingsScreen(modifier: Modifier, chosen: Car, choose: (Car) -> Unit, units: Units, use: (Units) -> Unit, onDone: () -> Unit) {
     val compact = LocalCompact.current
     val gap = if (compact) 10.dp else 16.dp
     Column(modifier.padding(if (compact) 12.dp else 24.dp, if (compact) 12.dp else 20.dp), Arrangement.spacedBy(if (compact) 10.dp else 18.dp)) {
@@ -123,13 +124,14 @@ fun SettingsScreen(modifier: Modifier, chosen: Car, choose: (Car) -> Unit, onDon
             Title("Settings", if (compact) 30 else 52)
             CutButton("Done", Modifier.size(if (compact) 130.dp else 180.dp, if (compact) 48.dp else 60.dp), if (compact) 20 else 24, Z4.Yellow, Z4.Ground, 12.dp, onClick = onDone)
         }
-        Label("Choose your car", if (compact) 22 else 32, color = Z4.White)
-        Column(Modifier.weight(1f).selectableGroup().verticalScroll(rememberScrollState()), Arrangement.spacedBy(gap)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(gap)) {
+            Label("Choose your car", if (compact) 22 else 32, color = Z4.White)
+            Column(Modifier.selectableGroup(), Arrangement.spacedBy(gap)) {
             Car.entries.forEach { car ->
                 val on = car == chosen
                 val shape = CutShape(if (compact) 14.dp else 20.dp)
                 Row(
-                    Modifier.fillMaxWidth().height(if (compact) 72.dp else 112.dp).clip(shape).background(Z4.Face)
+                    Modifier.fillMaxWidth().height(if (compact) 62.dp else 112.dp).clip(shape).background(Z4.Face)
                         .border(if (on) 4.dp else 2.dp, if (on) Z4.Yellow else Z4.Line, shape)
                         .selectable(on, role = Role.RadioButton) { choose(car) }.padding(horizontal = if (compact) 20.dp else 32.dp),
                     Arrangement.spacedBy(if (compact) 18.dp else 28.dp), Alignment.CenterVertically,
@@ -144,8 +146,38 @@ fun SettingsScreen(modifier: Modifier, chosen: Car, choose: (Car) -> Unit, onDon
                     Image(painterResource(car.picture), null, Modifier.fillMaxHeight().padding(vertical = if (compact) 6.dp else 10.dp))
                 }
             }
+            }
+            val choices = listOf<@Composable (Modifier) -> Unit>(
+                { Choice("Speed and distance", listOf("km/h", "mph"), if (units.miles) 1 else 0, it) { i -> use(units.copy(miles = i == 1)) } },
+                { Choice("Temperature", listOf("°C", "°F"), if (units.fahrenheit) 1 else 0, it) { i -> use(units.copy(fahrenheit = i == 1)) } },
+                { Choice("Pressure", listOf("bar", "psi"), if (units.psi) 1 else 0, it) { i -> use(units.copy(psi = i == 1)) } },
+                { Choice("Fuel use", listOf("l/100", "mpg US", "mpg UK"), units.fuel.ordinal, it) { i -> use(units.copy(fuel = FuelUnit.entries[i])) } },
+            )
+            if (!compact) Label("Units", 32, Modifier.padding(top = gap), Z4.White)
+            choices.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (compact) 24.dp else 48.dp)) { pair.forEach { it(Modifier.weight(1f)) } }
+            }
         }
         Label("Weather data by Open-Meteo.com, CC BY 4.0", if (compact) 16 else 20)
+    }
+}
+
+/** Choices side by side, of which number [chosen] is in use. TalkBack reads [name] with each. */
+@Composable
+private fun Choice(name: String, options: List<String>, chosen: Int, modifier: Modifier, choose: (Int) -> Unit) {
+    val compact = LocalCompact.current
+    Row(
+        modifier.height(if (compact) 50.dp else 72.dp).selectableGroup(), Arrangement.spacedBy(if (compact) 6.dp else 10.dp), Alignment.CenterVertically,
+    ) {
+        Label(name, if (compact) 18 else 26, Modifier.weight(1f), lines = 2)
+        options.forEachIndexed { i, text ->
+            val on = i == chosen
+            Box(
+                Modifier.width(if (compact) 88.dp else 122.dp).fillMaxHeight().clip(CutShape(if (compact) 10.dp else 14.dp)).background(if (on) Z4.Yellow else Z4.Button)
+                    .selectable(on, role = Role.RadioButton) { choose(i) }.semantics { contentDescription = "$name: $text" },
+                Alignment.Center,
+            ) { Title(text, if (compact) 17 else 24, color = if (on) Z4.Ground else Z4.White) }
+        }
     }
 }
 
@@ -243,7 +275,8 @@ fun AlertScreen(now: Readings, onDismiss: () -> Unit) {
             Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (compact) 48.dp else 56.dp),
             Arrangement.SpaceBetween, Alignment.CenterVertically,
         ) {
-            val text = number(now[Channel.OIL], 0) + "°"
+            val units = LocalUnits.current
+            val text = units.text(now[Channel.OIL], "°C", 0) + "°"
             val size = if (compact) 190 else 290
             Box {
                 Title(text, size, Modifier.padding(start = if (compact) 6.dp else 10.dp, top = if (compact) 5.dp else 7.dp).semantics { contentDescription = "" }, Z4.Red)
@@ -252,7 +285,7 @@ fun AlertScreen(now: Readings, onDismiss: () -> Unit) {
             Column(Modifier.width(if (compact) 370.dp else 430.dp), Arrangement.spacedBy(if (compact) 10.dp else 22.dp)) {
                 Title("Oil too hot", if (compact) 56 else 80, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, Z4.Ground, lines = 2)
                 Label(
-                    "Ease off and drive gently until it drops below ${OilLimits.COOLED.toInt()} degrees.", if (compact) 26 else 34,
+                    "Ease off and drive gently until it drops below ${units.text(OilLimits.COOLED, "°C", 0)} degrees.", if (compact) 26 else 34,
                     color = Z4.Ground, lines = 3,
                 )
                 Spacer(Modifier.height(2.dp))

@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
  * Track: left, middle and right, then the small ones from left to right.
  */
 enum class Page(val title: String, val key: String, val gauges: List<Metric>) {
-    DAILY("Daily", "dashboards", listOf(Metric.OIL, Metric.WEATHER, Metric.COOLANT, Metric.FUEL_USE, Metric.MUSIC)),
+    DAILY("Daily", "dashboards", listOf(Metric.RPM, Metric.BATTERY, Metric.WEATHER, Metric.FUEL_LEVEL, Metric.MUSIC)),
     SPORT("Sport", "sport", listOf(Metric.BOOST, Metric.RPM, Metric.OIL, Metric.INTAKE, Metric.PEAK_BOOST)),
     TRACK("Track", "track", listOf(
         Metric.BOOST, Metric.SPEED, Metric.G_FORCE, Metric.LAUNCH, Metric.PEAK_BOOST, Metric.PEAK_RPM, Metric.OIL, Metric.COOLANT,

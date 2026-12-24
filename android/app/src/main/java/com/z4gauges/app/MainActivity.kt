@@ -51,6 +51,7 @@ import com.z4gauges.app.ui.EngineScreen
 import com.z4gauges.app.ui.Extras
 import com.z4gauges.app.ui.LocalCompact
 import com.z4gauges.app.ui.LocalExtras
+import com.z4gauges.app.ui.LocalUnits
 import com.z4gauges.app.ui.NameScreen
 import com.z4gauges.app.ui.PickScreen
 import com.z4gauges.app.ui.ReportScreen
@@ -142,10 +143,10 @@ private fun Screens(vm: GaugeViewModel) {
     val report = vm.report
     val step = vm.editor.step
     val safe = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)
-    CompositionLocalProvider(LocalExtras provides extras) { when {
+    CompositionLocalProvider(LocalExtras provides extras, LocalUnits provides vm.units) { when {
         vm.screen == Screen.ENGINE -> EngineScreen(safe, onSettings = vm::openSettings, onConnect = connectCar)
         // The oil alert and the car check report come before settings and the connection screen.
-        vm.screen == Screen.SETTINGS && !vm.alert && report == null -> SettingsScreen(safe, vm.car, vm::choose, vm::closeSettings)
+        vm.screen == Screen.SETTINGS && !vm.alert && report == null -> SettingsScreen(safe, vm.car, vm::choose, vm.units, vm::use, vm::closeSettings)
         vm.screen == Screen.CONNECT && !vm.alert && report == null -> ConnectScreen(
             safe, vm.car, vm.connection, vm.opened, onSettings = vm::openSettings, onRetry = { if (vm.simulated) vm.connect(simulate = true) else connectCar() },
             onSimulate = { vm.connect(simulate = true) }, onOpen = vm::openGauges,

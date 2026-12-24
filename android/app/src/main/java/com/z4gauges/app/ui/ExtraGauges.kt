@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,13 +31,16 @@ import androidx.compose.ui.unit.dp
 import com.z4gauges.app.Music
 import com.z4gauges.app.WeatherSource
 import com.z4gauges.app.data.Sky
+import com.z4gauges.app.data.Units
 import com.z4gauges.app.data.Weather
-import com.z4gauges.app.data.number
 
 /** What the gauges that do not come from the car need. [weatherNote] tells why there is no weather. */
 class Extras(val music: Music, private val weather: WeatherSource, val onWeather: () -> Unit, val onSong: () -> Unit) {
     val weatherNote get() = weather.note
 }
+
+/** The units chosen in Settings. */
+val LocalUnits = compositionLocalOf { Units() }
 
 val LocalExtras = staticCompositionLocalOf<Extras> { error("No extras") }
 
@@ -45,6 +49,7 @@ val LocalLive = staticCompositionLocalOf { true }
 
 @Composable
 fun WeatherTile(w: Weather?, modifier: Modifier) {
+    val units = LocalUnits.current
     val compact = LocalCompact.current
     val extras = LocalExtras.current
     Panel(modifier, if (compact) 14.dp else 20.dp) {
@@ -53,12 +58,12 @@ fun WeatherTile(w: Weather?, modifier: Modifier) {
             if (w == null) Title(extras.weatherNote ?: "Finding weather", if (compact) 18 else 28, color = Z4.Cyan, lines = 3)
             else Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Row {
-                    Title(number(w.temperature, 0), if (compact) 48 else 92, Modifier.alignByBaseline())
-                    UnitText("°C", if (compact) 18 else 28, Modifier.alignByBaseline().padding(start = 4.dp))
+                    Title(units.text(w.temperature, "°C", 0), if (compact) 48 else 92, Modifier.alignByBaseline())
+                    UnitText(units.name("°C"), if (compact) 18 else 28, Modifier.alignByBaseline().padding(start = 4.dp))
                 }
                 Canvas(Modifier.size(if (compact) 40.dp else 78.dp)) { sky(w.sky, w.night) }
             }
-            val wind = w?.wind?.let { "Wind ${number(it, 0)} m/s" }
+            val wind = w?.wind?.let { "Wind ${units.text(it, "m/s", 0)} ${units.name("m/s")}" }
             if (compact) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Label(wind ?: "", 18, color = Z4.White)
                 Label("Open-Meteo", 13)

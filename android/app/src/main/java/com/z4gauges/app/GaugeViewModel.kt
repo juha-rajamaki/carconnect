@@ -15,6 +15,7 @@ import com.z4gauges.app.data.Car
 import com.z4gauges.app.data.Channel
 import com.z4gauges.app.data.DashboardEditor
 import com.z4gauges.app.data.EditStep
+import com.z4gauges.app.data.FuelUnit
 import com.z4gauges.app.data.LaunchTimer
 import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.OilAlarm
@@ -26,6 +27,7 @@ import com.z4gauges.app.data.Readings
 import com.z4gauges.app.data.SimulatedDrive
 import com.z4gauges.app.data.Trip
 import com.z4gauges.app.data.TripMeter
+import com.z4gauges.app.data.Units
 import com.z4gauges.app.data.Weather
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -41,7 +43,7 @@ data class Live(
     val now: Readings,
     val ranges: Map<Channel, Range>,
     val peaks: Peaks,
-    /** Seconds from 0 to 100 km/h: running, or the last result. */
+    /** Seconds from standstill to 100 km/h, or 60 mph when miles are in use: running, or the last result. */
     val timer: Float?,
     val timerDone: Boolean,
     val trail: List<Pair<Float, Float>>,
@@ -64,7 +66,9 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val drive = SimulatedDrive()
     private val motion = MotionSensor(app)
     private var alarm = OilAlarm()
-    private var launch = LaunchTimer()
+    /** Both are timed all the time, so that changing the units shows the right one. */
+    private var launches = newLaunches()
+    private val launch get() = launches.getValue(units.miles)
     private var trip = TripMeter()
     private var checkAsked = false
     private var fuelWanted = false
@@ -78,6 +82,12 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     val active get() = (if (screen == Screen.SETTINGS) beforeSettings else screen) != Screen.ENGINE
     /** The car shown while connecting. Remembered between starts. */
     var car by mutableStateOf(Car.named(settings.getString("car", null)))
+        private set
+    /** The units on screen. Remembered between starts. */
+    var units by mutableStateOf(Units(
+        settings.getBoolean("miles", false), settings.getBoolean("fahrenheit", false), settings.getBoolean("psi", false),
+        FuelUnit.entries.find { it.name == settings.getString("fuel", null) } ?: FuelUnit.LITRES,
+    ))
         private set
     private val editors = Page.entries.associateWith { p ->
         DashboardEditor(p, settings.getString(p.key, null)) { settings.edit().putString(p.key, it).apply() }
@@ -117,6 +127,14 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     fun openSettings() { if (screen != Screen.SETTINGS) beforeSettings = screen; open(Screen.SETTINGS) }
     fun closeSettings() = open(beforeSettings)
 
+    fun use(choice: Units) {
+        units = choice
+        settings.edit().putBoolean("miles", choice.miles).putBoolean("fahrenheit", choice.fahrenheit)
+            .putBoolean("psi", choice.psi).putString("fuel", choice.fuel.name).apply()
+        live = live?.copy(timer = launch.seconds, timerDone = launch.finished)
+        calm = calm?.copy(timer = launch.seconds, timerDone = launch.finished)
+    }
+
     fun choose(choice: Car) {
         car = choice
         settings.edit().putString("car", choice.name).apply()
@@ -134,7 +152,7 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     fun openGauges() {
         if (opened) { screen = Screen.DAILY; return }
         opened = true
-        drive.restart(); alarm = OilAlarm(); launch = LaunchTimer(); trip = TripMeter(); fuelWanted = false
+        drive.restart(); alarm = OilAlarm(); launches = newLaunches(); trip = TripMeter(); fuelWanted = false
         live = null; calm = null; alert = false; report = null
         screen = Screen.DAILY
         if (!simulated) accept(nothing())
@@ -210,6 +228,7 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         accept(nothing())
     }
 
+    private fun newLaunches() = listOf(false, true).associateWith { LaunchTimer(Units(miles = it).launchSpeed) }
     private fun inGauges() = screen == Screen.DAILY || screen == Screen.SPORT || screen == Screen.TRACK
     private fun weatherNow(): Weather? = weather.now
     private fun nothing() = Readings(SystemClock.elapsedRealtime(), null, null, 0f, 0f, null, emptyMap())
@@ -219,7 +238,7 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun accept(r: Readings) {
         if (!opened) return
-        r.speed?.let { launch.update(it, r.timeMs) }
+        r.speed?.let { speed -> launches.values.forEach { it.update(speed, r.timeMs) } }
         val old = live
         val peak = peaksOf(r)
         live = Live(

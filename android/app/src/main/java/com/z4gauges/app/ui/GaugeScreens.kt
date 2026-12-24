@@ -45,12 +45,12 @@ import com.z4gauges.app.Live
 import com.z4gauges.app.Screen
 import com.z4gauges.app.data.Channel
 import com.z4gauges.app.data.DashboardEditor
+import com.z4gauges.app.data.Dial
 import com.z4gauges.app.data.EditStep
 import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.OilState
 import com.z4gauges.app.data.Origin
 import com.z4gauges.app.data.Tone
-import com.z4gauges.app.data.number
 import kotlinx.coroutines.delay
 import java.util.Date
 
@@ -78,10 +78,14 @@ private fun MetricGauge(m: Metric, live: Live, side: Dp, textSize: Int) {
     if (m == Metric.G_FORCE) { GForce(live, side); return }
     if (m == Metric.MUSIC) { MusicGauge(side); return }
     val v = m.value(live)
-    val text = m.text(v, big = true)
+    val units = LocalUnits.current
+    val text = m.text(v, big = true, units)
+    val dial = Dial(m, units)
     Gauge(
-        m.heading(live), text, m.unit, v, m.min, m.max, m.scale, m.segments, if (v == null) Z4.Grey else m.tone(v).color(big = true),
-        side, fitted(text, textSize, side.value * 0.46f), redFrom = m.redFrom?.let { (it - m.min) / (m.max - m.min) },
+        m.heading(live), text, dial.unit, v?.let(dial::fraction), m.scale(units), m.segments(units), if (v == null) Z4.Grey else m.tone(v).color(big = true),
+        side, fitted(text, textSize, side.value * 0.46f), redFrom = m.redFrom?.let(dial::fraction),
+        // While editing, the "Change" sign is there.
+        second = if (m == Metric.RPM && LocalLive.current) Metric.SPEED.text(live.now.speed, units = units) to units.name(Metric.SPEED.unit) else null,
     )
 }
 
@@ -95,27 +99,29 @@ private fun MetricTile(m: Metric, live: Live, modifier: Modifier) {
         else -> Unit
     }
     val v = m.value(live)
-    val text = m.text(v)
+    val units = LocalUnits.current
+    val dial = Dial(m, units)
+    val text = m.text(v, units = units)
     val color = if (v == null) Z4.Grey else m.tone(v).color(big = false)
     val unitSize = if (compact) 18 else 28
-    val room = (if (compact) 160f else 272f) - 6f - m.unit.length * unitSize * 0.6f
+    val room = (if (compact) 160f else 272f) - 6f - dial.unit.length * unitSize * 0.6f
     Panel(modifier, if (compact) 14.dp else 20.dp) {
         Column(
             Modifier.fillMaxSize().padding(if (compact) 14.dp else 26.dp, if (compact) 12.dp else 22.dp),
             Arrangement.SpaceBetween,
         ) {
-            Label(m.title(v), if (compact) 20 else 26, color = if (color == Z4.Red) Z4.Red else Z4.Grey)
+            Label(m.title(v, units), if (compact) 20 else 26, color = if (color == Z4.Red) Z4.Red else Z4.Grey)
             Row {
                 Title(text, fitted(text, if (compact) 48 else 100, room), Modifier.alignByBaseline(), if (color == Z4.Red) Z4.Red else Z4.White)
-                UnitText(m.unit, unitSize, Modifier.alignByBaseline().padding(start = 6.dp))
+                UnitText(dial.unit, unitSize, Modifier.alignByBaseline().padding(start = 6.dp))
             }
-            val fraction = if (v == null) 0f else (v - m.min) / (m.max - m.min)
+            val fraction = if (v == null) 0f else dial.fraction(v)
             if (compact) SlantBar(fraction, color, Modifier.fillMaxWidth().height(14.dp), 12.dp, 3.dp)
             else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SlantBar(fraction, color, Modifier.fillMaxWidth().height(34.dp))
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     val per = if (m == Metric.TRIP_TIME) m.per else 1f
-                    Label(Metric.scaleText(m.min / per), 20); Label(Metric.scaleText(m.max / per), 20)
+                    Label(Metric.scaleText(dial.min / per), 20); Label(Metric.scaleText(dial.max / per), 20)
                 }
             }
         }
@@ -124,30 +130,32 @@ private fun MetricTile(m: Metric, live: Live, modifier: Modifier) {
 
 /** A weather gauge is headed by the weather itself, or by the reason why there is none. */
 @Composable
-private fun Metric.heading(live: Live) = if (this == Metric.WEATHER) live.weather?.text ?: LocalExtras.current.weatherNote ?: label else title(value(live))
+private fun Metric.heading(live: Live) = if (this == Metric.WEATHER) live.weather?.text ?: LocalExtras.current.weatherNote ?: label else title(value(live), LocalUnits.current)
 
 /** A large number in a panel, for the middle of the Track screen. */
 @Composable
 private fun MetricNumber(m: Metric, live: Live, width: Float, textSize: Int) {
     val v = m.value(live)
-    val text = m.text(v)
+    val units = LocalUnits.current
+    val text = m.text(v, units = units)
     val bad = v != null && m.tone(v) == Tone.BAD
     Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
         Label(m.heading(live), 26, color = if (bad) Z4.Red else Z4.Grey)
         Title(text, fitted(text, textSize, width), color = if (bad) Z4.Red else Z4.White)
-        UnitText(m.unit, 24)
+        UnitText(units.name(m.unit), 24)
     }
 }
 
 @Composable
 private fun Stat(m: Metric, live: Live) {
     val v = m.value(live)
+    val units = LocalUnits.current
     val color = if (v != null && m.tone(v) == Tone.BAD) Z4.Red else if (m == Metric.LAUNCH && live.timerDone) Z4.Yellow else Z4.White
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Label(m.heading(live), 20)
         Row {
-            Title(m.text(v), 34, Modifier.alignByBaseline(), color)
-            UnitText(m.unit, 20, Modifier.alignByBaseline().padding(start = 6.dp))
+            Title(m.text(v, units = units), 34, Modifier.alignByBaseline(), color)
+            UnitText(units.name(m.unit), 20, Modifier.alignByBaseline().padding(start = 6.dp))
         }
     }
 }
@@ -199,6 +207,7 @@ private fun PhoneFrame(modifier: Modifier, screen: Screen, open: (Screen) -> Uni
 @Composable
 fun DashboardScreen(live: Live, screen: Screen, editor: DashboardEditor, source: String, problem: String?, modifier: Modifier, open: (Screen) -> Unit) {
     val oil = live.now[Channel.OIL]
+    val units = LocalUnits.current
     val gauges = editor.shown.gauges
     val editing = editor.step != null
     if (LocalCompact.current) {
@@ -233,7 +242,7 @@ fun DashboardScreen(live: Live, screen: Screen, editor: DashboardEditor, source:
                 if (editing) CutButton("Dashboards", Modifier.width(200.dp).fillMaxHeight(), 24, corner = 12.dp) { editor.go(EditStep.Boards()) }
                 else {
                     UnitText(problem ?: source, 20, color = if (problem == null) Z4.Cyan else Z4.Red)
-                    UnitText("Outside ${number(live.now.outside, 0)} °C", 20)
+                    UnitText("Outside ${Metric.OUTSIDE.text(live.now.outside, units = units)} ${units.name("°C")}", 20)
                     UnitText(clock(), 20, color = Z4.White)
                 }
                 EditButton(editor, Modifier.width(if (editing) 130.dp else 56.dp).fillMaxHeight(), 24)
@@ -437,11 +446,12 @@ private fun Table(live: Live, modifier: Modifier, withOrigin: Boolean, rowHeight
             Channel.entries.forEach { c ->
                 val check = c.origin == Origin.CHECK
                 val range = live.ranges[c]
-                fun side(v: Float?): @Composable (Modifier) -> Unit = { UnitText(c.format(v), size - 3, it, align = TextAlign.End) }
+                val units = LocalUnits.current
+                fun side(v: Float?): @Composable (Modifier) -> Unit = { UnitText(c.format(v, units), size - 3, it, align = TextAlign.End) }
                 Line(
                     listOf<@Composable (Modifier) -> Unit>(
                         { Label(c.label, size, it, Z4.White) },
-                        { Title(c.format(live.now[c]), size, it, if (check) Z4.White else Z4.Yellow, TextAlign.End) },
+                        { Title(c.format(live.now[c], units), size, it, if (check) Z4.White else Z4.Yellow, TextAlign.End) },
                         side(range?.low), side(range?.high),
                     ) + if (withOrigin) listOf<@Composable (Modifier) -> Unit>({ Label(c.origin.label, size - 1, it, if (check) Z4.Cyan else Z4.Grey) }) else emptyList(),
                 )

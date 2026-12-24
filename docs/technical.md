@@ -25,6 +25,7 @@ flowchart LR
 | `data/Dashboards.kt` | The gauges of Daily, Sport and Track, and saving and editing dashboards |
 | `data/Weather.kt`, `WeatherSource.kt` | Reading and fetching the weather |
 | `Music.kt` | Music buttons and the song's name |
+| `data/Units.kt` | The choice of units. The app always counts in km/h, °C, bar and l/100 km, and converts only what is shown |
 | `data/Trackers.kt` | Oil warning, 0–100 time, peak values and trip |
 | `GaugeViewModel.kt` | Brings the data together and holds the app's state |
 | `ui/` | Screens and drawn gauges |

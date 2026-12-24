@@ -22,7 +22,8 @@ enum class Channel(val label: String, val unit: String, val decimals: Int, val o
     FUEL_HIGH("High fuel pressure", " bar", 0, Origin.CHECK),
     GEARBOX("Gearbox oil", " °C", 0, Origin.CHECK);
 
-    fun format(value: Float?) = if (value == null) NONE else number(value, decimals) + unit
+    fun format(value: Float?, units: Units = Units()) =
+        if (value == null) NONE else units.text(value, unit.trim(), decimals) + unit.replace(unit.trim(), units.name(unit.trim()))
 }
 
 /** Shown when the car has not given a value. */
