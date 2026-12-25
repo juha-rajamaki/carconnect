@@ -3,6 +3,29 @@ package com.z4gauges.app.data
 /** How a place in a grid shows its gauge. [MAIN] is a large dial that also tells the state of the oil. */
 enum class Place { MAIN, DIAL, NUMBER, TILE, SMALL }
 
+/** What a gauge looks like, for the list of gauges. */
+enum class Look(val label: String) { DIAL("Dial"), BAR("Number and bar"), NUMBER("Number"), LEVEL("Level"), LIST("List"), WORD("Word"), PICTURE("Picture"), BUTTONS("Buttons") }
+
+/** Boost is easier to follow on a dial than as a number with a bar, so it is a dial in a tile's place too. */
+fun Place.drawnFor(m: Metric) = if (this == Place.TILE && m == Metric.BOOST) Place.DIAL else this
+
+/** How [m] looks in this place. Must tell the same as what the gauge screens draw. */
+fun Place.look(m: Metric): Look {
+    val place = drawnFor(m)
+    val round = place == Place.MAIN || place == Place.DIAL
+    return when {
+        m == Metric.MUSIC -> Look.BUTTONS
+        m == Metric.GEAR || m == Metric.DRIVE_MODE && place != Place.SMALL -> Look.LIST
+        m.wordOnly -> Look.WORD
+        round || m == Metric.G_FORCE -> Look.DIAL
+        place == Place.SMALL -> Look.NUMBER
+        m.isLevel || m == Metric.ENERGY -> Look.LEVEL
+        place == Place.NUMBER -> Look.NUMBER
+        m == Metric.WEATHER -> Look.PICTURE
+        else -> Look.BAR
+    }
+}
+
 /** A place in a grid of 12 columns and 12 rows. */
 data class Cell(val place: Place, val x: Float, val y: Float, val w: Float, val h: Float)
 
@@ -59,6 +82,12 @@ enum class Grid(val title: String, val cells: List<Cell>, private val phoneCells
 
     /** The places on this kind of screen, each with its number. */
     fun shown(phone: Boolean): List<Pair<Int, Cell>> = (if (phone) phoneCells else cells).mapIndexedNotNull { i, c -> c?.let { i to it } }
+
+    /** How [metric] looks in place number [slot]. A phone's low places have room for the driving mode in use, but not for the list of modes. */
+    fun look(slot: Int, metric: Metric, phone: Boolean): Look {
+        val low = phone && cells[slot].h < if (revBar) 6.1f else 5.6f
+        return if (low && metric == Metric.DRIVE_MODE) Look.WORD else cells[slot].place.look(metric)
+    }
 
     fun fits(slot: Int, metric: Metric) = metric.small || cells[slot].place != Place.SMALL
 

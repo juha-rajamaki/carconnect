@@ -58,6 +58,7 @@ import com.z4gauges.app.data.Grid
 import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.Origin
 import com.z4gauges.app.data.Place
+import com.z4gauges.app.data.drawnFor
 import com.z4gauges.app.data.Tone
 import kotlinx.coroutines.delay
 import java.util.Date
@@ -88,7 +89,8 @@ private fun MetricGauge(m: Metric, live: Live, side: Dp, textSize: Int, foot: Bo
     val dial = Dial(m, units)
     Gauge(
         m.heading(live), text, dial.unit, if (m.wordOnly) null else v?.let(dial::fraction), m.scale(units), m.segments(units), if (v == null) Z4.Grey else m.tone(v, live).color(big = true),
-        side, fitted(text, textSize, side.value * 0.46f), redFrom = m.redFrom?.let(dial::fraction),
+        // At idle the revs have three numbers. They keep the size of four, so that they do not push the name into the scale.
+        side, fitted(if (m == Metric.RPM) text.padStart(4, '0') else text, textSize, side.value * 0.46f), redFrom = m.redFrom?.let(dial::fraction),
         // While editing, the "Change" sign is there.
         second = if (m == Metric.RPM && LocalLive.current) Metric.SPEED.text(live.now.speed, units = units) to units.name(Metric.SPEED.unit) else null,
         foot = foot, lowTo = if (m == Metric.FUEL_LEVEL) dial.fraction(live.lowFuel) else null,
@@ -341,7 +343,8 @@ private fun Places(live: Live, editor: DashboardEditor, problem: String?, gap: D
 }
 
 @Composable
-private fun PlacedGauge(live: Live, editor: DashboardEditor, slot: Int, m: Metric, place: Place, problem: String?, width: Dp, height: Dp) {
+private fun PlacedGauge(live: Live, editor: DashboardEditor, slot: Int, m: Metric, cell: Place, problem: String?, width: Dp, height: Dp) {
+    val place = cell.drawnFor(m)
     val compact = LocalCompact.current
     val all = Modifier.size(width, height)
     when (place) {

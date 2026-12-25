@@ -42,6 +42,7 @@ import com.z4gauges.app.data.Car
 import com.z4gauges.app.data.Channel
 import com.z4gauges.app.data.Engine
 import com.z4gauges.app.data.OilLimits
+import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.Page
 import com.z4gauges.app.data.Readings
 
@@ -81,7 +82,8 @@ private fun EngineCard(engine: Engine, modifier: Modifier, onConnect: () -> Unit
             Label(engine.kind, if (compact) 20 else 26, color = sub)
         }
         Column {
-            for (page in listOf(Page.DAILY, Page.SPORT)) Spec(page.title, page.gauges[0].label, ink, sub)
+            // "Engine speed" is too long for the narrow cards on a phone.
+            for (page in listOf(Page.DAILY, Page.SPORT)) Spec(page.title, page.gauges[0].let { if (it == Metric.RPM) "Revs" else it.label }, ink, sub)
         }
         CutButton(
             if (on) "Connect" else "Coming later", Modifier.fillMaxWidth().height(if (compact) 60.dp else 84.dp).semantics { if (on) contentDescription = "Connect ${engine.code}" }, if (compact) 22 else 28,

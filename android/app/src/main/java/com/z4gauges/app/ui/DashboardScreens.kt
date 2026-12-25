@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -54,6 +55,7 @@ import com.z4gauges.app.data.Dashboards
 import com.z4gauges.app.data.EditStep
 import com.z4gauges.app.data.Grid
 import com.z4gauges.app.data.Metric
+import com.z4gauges.app.data.Look
 import com.z4gauges.app.data.Place
 
 @Composable
@@ -77,7 +79,7 @@ private fun PageButton(text: String, main: Boolean = false, enabled: Boolean = t
     )
 }
 
-/** Everything a gauge can show, with the value the car gives right now. */
+/** Everything a gauge can show, with its look in this place and the value the car gives right now. */
 @Composable
 fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifier) {
     val compact = LocalCompact.current
@@ -97,13 +99,17 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
                         Row(
                             Modifier.weight(1f).fillMaxHeight().clip(CutShape(12.dp)).background(if (on) Z4.Yellow else Z4.Button)
                                 .selectable(on, role = Role.RadioButton) { editor.put(slot, m) }.padding(horizontal = if (compact) 14.dp else 22.dp),
-                            Arrangement.SpaceBetween, Alignment.CenterVertically,
+                            Arrangement.spacedBy(if (compact) 10.dp else 16.dp), Alignment.CenterVertically,
                         ) {
-                            val ink = if (on) Z4.Ground else Z4.White
-                            Label(m.name(units), if (compact) 20 else 28, color = ink)
+                            val look = editor.shown.grid.look(slot, m, compact)
+                            Canvas(Modifier.size(if (compact) 24.dp else 36.dp)) { sign(look, if (on) Z4.Ground else Z4.Yellow) }
+                            Column(Modifier.weight(1f)) {
+                                Label(m.name(units), if (compact) 18 else 26, color = if (on) Z4.Ground else Z4.White)
+                                Label(look.label, if (compact) 14 else 18, color = if (on) Z4.Ground else Z4.Grey)
+                            }
                             val text = when {
                                 v != null -> if (m.unit == "h:mm" || m.unit.isEmpty()) m.text(v) else "${m.text(v, units = units)} ${units.name(m.unit)}"
-                                m == Metric.MUSIC -> "Buttons"
+                                m == Metric.MUSIC -> ""
                                 m == Metric.LAUNCH -> "Not timed yet"
                                 m == Metric.FUEL_USE && live.now.fuelRate != null -> "After ${units.text(0.5f, "km", 1)} ${units.name("km")}"
                                 live.now.channels.isEmpty() -> "" // not connected
@@ -115,6 +121,32 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
                 }
             }
         }
+    }
+}
+
+/** A small sign for [look]. */
+private fun DrawScope.sign(look: Look, color: Color) {
+    val s = size.minDimension
+    val line = Stroke(s * 0.13f)
+    fun block(x: Float, y: Float, w: Float, h: Float, faint: Boolean = false) =
+        drawRect(if (faint) color.copy(alpha = 0.4f) else color, Offset(x * s, y * s), Size(w * s, h * s))
+    /** The number 1. */
+    fun one(x: Float, y: Float, h: Float) { block(x, y, h * 0.24f, h); block(x - h * 0.2f, y, h * 0.2f, h * 0.2f) }
+    when (look) {
+        Look.DIAL -> {
+            drawArc(color, 135f, 270f, false, Offset(s * 0.07f, s * 0.12f), Size(s * 0.86f, s * 0.86f), style = line)
+            drawLine(color, Offset(s * 0.5f, s * 0.55f), Offset(s * 0.7f, s * 0.35f), s * 0.11f)
+        }
+        Look.NUMBER -> { one(0.24f, 0.18f, 0.64f); one(0.68f, 0.18f, 0.64f) }
+        Look.BAR -> { one(0.28f, 0.04f, 0.52f); one(0.62f, 0.04f, 0.52f); block(0f, 0.74f, 0.62f, 0.22f); block(0.62f, 0.74f, 0.38f, 0.22f, faint = true) }
+        Look.LEVEL -> { block(0f, 0.55f, 0.2f, 0.35f); block(0.27f, 0.4f, 0.2f, 0.5f); block(0.54f, 0.25f, 0.2f, 0.65f, faint = true); block(0.81f, 0.1f, 0.19f, 0.8f, faint = true) }
+        Look.LIST -> for (i in 0..5) block(i % 3 * 0.36f, 0.16f + i / 3 * 0.38f, 0.28f, 0.3f, faint = i != 1)
+        Look.WORD -> { block(0.1f, 0.14f, 0.8f, 0.16f); block(0.42f, 0.14f, 0.16f, 0.74f) }
+        Look.PICTURE -> {
+            drawRect(color, Offset(s * 0.06f, s * 0.14f), Size(s * 0.88f, s * 0.72f), style = Stroke(s * 0.1f))
+            drawCircle(color, s * 0.15f, Offset(s * 0.5f, s * 0.5f))
+        }
+        Look.BUTTONS -> for (i in 0..2) block(i * 0.36f, 0.3f, 0.28f, 0.4f, faint = i != 1)
     }
 }
 

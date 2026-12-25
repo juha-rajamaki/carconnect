@@ -29,7 +29,7 @@ Press the gear. The settings are on four tabs.
 
 ## 3. Daily
 
-For calm driving: speed, battery, fuel level, hybrid battery and music. On a Z4 the hybrid battery shows "–", so choose another gauge there. The foot of the big gauge shows the engine's state: cold, warming up, ready, low on fuel or too hot. If the connection is lost, it tells you why, and the app keeps trying to reconnect.
+For calm driving: revs with the driving speed below them, battery, fuel and hybrid battery in one gauge, boost and music. On a Z4 the hybrid battery shows "–", so you may want to choose **Fuel level** there instead. The foot of the big gauge shows the engine's state: cold, warming up, ready, low on fuel or too hot. If the connection is lost, it tells you why, and the app keeps trying to reconnect.
 
 ![Daily](screenshots/daily.webp)
 
@@ -49,7 +49,7 @@ This works the same way on Daily, Sport and Track. Each has its own grid, gauges
 
 1. Press the gear on the first page or the car page, and tap the page on the **Gauges** tab.
 2. Press **Grid** to choose where the gauges are. Your gauges move to the new grid.
-3. Tap a gauge and choose a new gauge from the list, which shows the value the car gives right now. If that gauge is already on the screen, the two change places. Music, G-force and Fuel and battery do not fit in the smallest places, so they are not listed there.
+3. Tap a gauge and choose a new gauge from the list, which shows the value the car gives right now. The sign and the word under each name tell how the gauge looks in that place: for example **Dial**, **Number** or **Number and bar**. Boost is a dial in tiles too. If that gauge is already on the screen, the two change places. Music, G-force and Fuel and battery do not fit in the smallest places, so they are not listed there.
 4. Press **Done**. **Reset all** in the list brings back the original grid and gauges.
 
 ![Editing](screenshots/edit.webp)
@@ -95,7 +95,7 @@ Start editing a page and press **Dashboards**.
 
 ## 4. Sport
 
-For brisk driving: revs with the driving speed below them, boost and engine oil on the sides, and battery, gear, fuel level and intake air below. The gear is shown only for the G20. On a tablet there is no clock or outside temperature here, so the gauges are larger.
+For brisk driving: revs with the driving speed below them, speed and boost on the sides, and battery, fuel level, gear and engine oil below. The gear is shown only for the G20. On a tablet there is no clock or outside temperature here, so the gauges are larger.
 
 ![Sport](screenshots/sport.webp)
 
