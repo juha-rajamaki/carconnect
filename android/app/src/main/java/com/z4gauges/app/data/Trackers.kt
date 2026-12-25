@@ -32,6 +32,20 @@ class OilAlarm {
     }
 }
 
+/** Raises once when the fuel has been at [limit] percent or below for a while, and not again until the car has been filled up. */
+class FuelAlarm(private val limit: Float) {
+    private var armed = true
+    private var since: Long? = null
+    fun update(level: Float?, timeMs: Long): Boolean {
+        if (level == null || level > limit) { since = null; if (level != null && level > limit + 10f) armed = true; return false }
+        // The first readings after the ignition, and fuel moving in a bend, can be too low for a moment.
+        val start = since ?: timeMs.also { since = it }
+        if (!armed || timeMs - start < 10_000) return false
+        armed = false
+        return true
+    }
+}
+
 /**
  * Times from standstill to [target], in km/h, and keeps the last result until the next start.
  * A run is dropped when the car slows down or takes too long.

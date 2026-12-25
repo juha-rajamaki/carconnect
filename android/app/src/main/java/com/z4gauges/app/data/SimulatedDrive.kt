@@ -43,6 +43,7 @@ class SimulatedDrive {
 
     companion object {
         const val STEP_MS = 33L
+        private val MODES = listOf(DriveMode.HYBRID, DriveMode.HYBRID_SPORT, DriveMode.ELECTRIC, DriveMode.HYBRID_ECO, DriveMode.BATTERY_CONTROL)
         private val GEAR_TOPS = floatArrayOf(58f, 98f, 145f)
 
         fun at(timeMs: Long): Readings {
@@ -55,7 +56,8 @@ class SimulatedDrive {
                 stopped -> 0f
                 else -> 140f * (1f - (t - 9f) / 5f)
             }
-            val gearTop = GEAR_TOPS.firstOrNull { speed < it } ?: GEAR_TOPS.last()
+            val gear = GEAR_TOPS.indexOfFirst { speed < it }.let { if (it < 0) GEAR_TOPS.lastIndex else it }
+            val gearTop = GEAR_TOPS[gear]
             val rpm = if (stopped) 780f else max(900f, (if (pulling) 6900f else 5200f) * speed / gearTop)
             val boost = when {
                 pulling -> min(0.92f, 0.1f + t * 0.7f) - 0.05f * sin(t * 3f)
@@ -72,6 +74,9 @@ class SimulatedDrive {
                 outside = 7f,
                 fuelLevel = max(0f, 64f - total / 120f),
                 fuelRate = if (pulling) 38f else if (stopped) 1.2f else 0f,
+                // Every other round the driver changes gear, and each round has its own driving mode.
+                gear = Gear(gear + 1, manual = (total / 15.5f).toInt() % 2 == 1),
+                mode = MODES[(total / 15.5f).toInt() % MODES.size],
                 channels = mapOf(
                     Channel.OIL to 104f - 59f * exp(-total / 22f),
                     Channel.COOLANT to 92f - 50f * exp(-total / 14f),
@@ -84,6 +89,7 @@ class SimulatedDrive {
                     Channel.TIMING_SPREAD to 0.5f + 0.4f * abs(sin(t)),
                     Channel.FUEL_LOW to 5.1f + 0.1f * sin(t * 1.3f),
                     Channel.FUEL_HIGH to if (pulling) 60f + 10f * t else 50f,
+                    Channel.HYBRID to max(0f, 72f - total / 30f),
                     Channel.GEARBOX to 84f - 50f * exp(-total / 40f),
                 ),
             )

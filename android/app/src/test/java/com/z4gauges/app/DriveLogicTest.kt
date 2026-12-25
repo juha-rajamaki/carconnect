@@ -80,5 +80,13 @@ class DriveLogicTest {
         assertEquals(Engine.N54, Engine.named(null)); assertEquals(Engine.B48, Engine.named("B48")); assertEquals("not ready", Engine.N54, Engine.named("N52"))
     }
 
+    @Test fun lowFuelWarnsOnceUntilFilledUp() {
+        val a = FuelAlarm(25f)
+        assertFalse(a.update(60f, 0)); assertFalse("a short dip", a.update(20f, 1_000)); assertFalse(a.update(30f, 5_000)); assertFalse(a.update(25f, 20_000)); assertFalse(a.update(null, 25_000))
+        assertFalse(a.update(25f, 30_000)); assertFalse(a.update(25f, 39_000)); assertTrue(a.update(24f, 40_000)); assertFalse("only once", a.update(24f, 90_000))
+        assertFalse(a.update(27f, 100_000)); assertFalse(a.update(24f, 120_000)); assertFalse("fuel moved about", a.update(24f, 140_000))
+        assertFalse(a.update(80f, 150_000)); a.update(24f, 200_000); assertTrue("low again", a.update(24f, 211_000))
+    }
+
     @Test fun n54AndB48AreEnabled() = assertEquals(listOf(Engine.N54, Engine.B48), Engine.entries.filter { it.enabled })
 }

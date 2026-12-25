@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -43,10 +45,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.z4gauges.app.data.EditStep
+import com.z4gauges.app.data.Page
 import com.z4gauges.app.ui.AlertScreen
 import com.z4gauges.app.ui.BoardsScreen
 import com.z4gauges.app.ui.ConnectScreen
-import com.z4gauges.app.ui.DashboardScreen
+import com.z4gauges.app.ui.FuelBanner
+import com.z4gauges.app.ui.GaugeScreen
+import com.z4gauges.app.ui.GridScreen
 import com.z4gauges.app.ui.DataScreen
 import com.z4gauges.app.ui.EngineScreen
 import com.z4gauges.app.ui.Extras
@@ -58,7 +63,6 @@ import com.z4gauges.app.ui.NameScreen
 import com.z4gauges.app.ui.PickScreen
 import com.z4gauges.app.ui.ReportScreen
 import com.z4gauges.app.ui.SettingsScreen
-import com.z4gauges.app.ui.TrackScreen
 import com.z4gauges.app.ui.carbon
 
 class MainActivity : ComponentActivity() {
@@ -150,14 +154,14 @@ private fun Screens(vm: GaugeViewModel) {
             else -> vm.open(Screen.DAILY)
         }
     }
-    val live = if (vm.screen == Screen.TRACK) vm.live else vm.calm
     val report = vm.report
     val step = vm.editor.step
+    val live = if (step != null && !vm.opened) remember(vm.weather.now, vm.weather.note) { vm.empty() } else if (vm.screen == Screen.TRACK) vm.live else vm.calm
     val safe = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)
     CompositionLocalProvider(LocalExtras provides extras, LocalUnits provides vm.units) { when {
         vm.screen == Screen.ENGINE -> EngineScreen(safe, onSettings = vm::openSettings, onConnect = { vm.choose(it); connectCar() })
         // The oil alert and the car check report come before settings and the connection screen.
-        vm.screen == Screen.SETTINGS && !vm.alert && report == null -> SettingsScreen(safe, vm.cars, vm.shownCar, vm::choose, vm.units, vm::use, vm.adapter, vm::use, vm::closeSettings)
+        vm.screen == Screen.SETTINGS && step == null && !vm.alert && report == null -> SettingsScreen(safe, vm.settingsTab, { vm.settingsTab = it }, vm.cars, vm.shownCar, vm::choose, vm.units, vm::use, vm.adapter, vm::use, vm::gridOf, vm::editGauges, vm::closeSettings)
         vm.screen == Screen.CONNECT && !vm.alert && report == null -> ConnectScreen(
             safe, vm.engine, vm.shownCar, vm.adapter, vm.connection, vm.opened, onSettings = vm::openSettings, onRetry = { if (vm.simulated) vm.connect(simulate = true) else connectCar() },
             onSimulate = { vm.connect(simulate = true) }, onOpen = vm::openGauges,
@@ -168,11 +172,17 @@ private fun Screens(vm: GaugeViewModel) {
         step is EditStep.Pick -> PickScreen(live, vm.editor, step.slot, safe)
         step is EditStep.Boards -> BoardsScreen(vm.editor, step, safe)
         step is EditStep.Name -> NameScreen(vm.editor, step, safe)
-        vm.screen == Screen.DAILY || vm.screen == Screen.SPORT -> DashboardScreen(live, vm.screen, vm.editor, vm.sourceName, vm.connection.problem, safe, vm::open)
-        vm.screen == Screen.TRACK -> TrackScreen(live, vm.editor, safe, vm::resetPeaks, vm::open)
+        step == EditStep.Grids -> GridScreen(vm.editor, safe)
+        step != null || vm.screen != Screen.DATA -> GaugeScreen(
+            live, when (vm.editor.page) { Page.DAILY -> Screen.DAILY; Page.SPORT -> Screen.SPORT; Page.TRACK -> Screen.TRACK },
+            vm.editor, vm.sourceName, vm.connection.problem, safe, vm::resetPeaks, vm::open,
+        )
         vm.simulated -> DataScreen(live, safe, "Test alert", vm::testAlert, vm::open)
         else -> DataScreen(live, safe, if (vm.checking) "Checking" else "Car check", vm::askCheck, vm::open)
-    } }
+    }
+        val gauges = vm.screen != Screen.ENGINE && vm.screen != Screen.SETTINGS && vm.screen != Screen.CONNECT
+        if (vm.fuelAlert && gauges && !vm.alert && report == null && live != null) FuelBanner(live.now.fuelLevel, safe.wrapContentHeight(Alignment.Top), vm::dismissFuel)
+    }
 }
 
 private fun openSettings(context: Context, page: String, data: Uri? = null) {

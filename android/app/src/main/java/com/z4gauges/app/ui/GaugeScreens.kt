@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,32 +35,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.z4gauges.app.Live
 import com.z4gauges.app.Screen
 import com.z4gauges.app.data.Channel
 import com.z4gauges.app.data.DashboardEditor
 import com.z4gauges.app.data.Dial
 import com.z4gauges.app.data.EditStep
+import com.z4gauges.app.data.Grid
 import com.z4gauges.app.data.Metric
-import com.z4gauges.app.data.OilState
 import com.z4gauges.app.data.Origin
+import com.z4gauges.app.data.Place
 import com.z4gauges.app.data.Tone
 import kotlinx.coroutines.delay
 import java.util.Date
-
-private fun OilState.color() = when (this) {
-    OilState.HOT -> Z4.Red
-    OilState.COLD -> Z4.Cyan
-    else -> Z4.Yellow
-}
 
 private fun Tone.color(big: Boolean) = when (this) {
     Tone.BAD -> Z4.Red
@@ -74,27 +76,52 @@ private fun fitted(text: String, size: Int, width: Float): Int {
 }
 
 @Composable
-private fun MetricGauge(m: Metric, live: Live, side: Dp, textSize: Int) {
+private fun MetricGauge(m: Metric, live: Live, side: Dp, textSize: Int, foot: Boolean = false) {
     if (m == Metric.G_FORCE) { GForce(live, side); return }
     if (m == Metric.MUSIC) { MusicGauge(side); return }
+    if (m == Metric.GEAR) { GearGauge(live.now.gear, side); return }
+    if (m == Metric.ENERGY) { EnergyGauge(live, side, foot); return }
+    if (m == Metric.DRIVE_MODE) { ModeGauge(live.now.mode, side); return }
     val v = m.value(live)
     val units = LocalUnits.current
     val text = m.text(v, big = true, units)
     val dial = Dial(m, units)
     Gauge(
-        m.heading(live), text, dial.unit, v?.let(dial::fraction), m.scale(units), m.segments(units), if (v == null) Z4.Grey else m.tone(v).color(big = true),
+        m.heading(live), text, dial.unit, if (m.wordOnly) null else v?.let(dial::fraction), m.scale(units), m.segments(units), if (v == null) Z4.Grey else m.tone(v, live).color(big = true),
         side, fitted(text, textSize, side.value * 0.46f), redFrom = m.redFrom?.let(dial::fraction),
         // While editing, the "Change" sign is there.
         second = if (m == Metric.RPM && LocalLive.current) Metric.SPEED.text(live.now.speed, units = units) to units.name(Metric.SPEED.unit) else null,
+        foot = foot, lowTo = if (m == Metric.FUEL_LEVEL) dial.fraction(live.lowFuel) else null,
+        sign = if (!m.isLevel || !LocalLive.current) null else if (m == Metric.HYBRID) DrawScope::bolt else DrawScope::pump,
     )
 }
 
 @Composable
-private fun MetricTile(m: Metric, live: Live, modifier: Modifier) {
+private fun MetricTile(m: Metric, live: Live, width: Dp, height: Dp) {
     val compact = LocalCompact.current
+    val modifier = Modifier.size(width, height)
+    // Three tiles above each other: smaller text, and on a tablet no numbers below the bar.
+    val low = height < if (compact) 140.dp else 230.dp
     when (m) {
         Metric.MUSIC -> { Panel(modifier, if (compact) 14.dp else 20.dp) { MusicControls(Modifier.fillMaxSize().padding(if (compact) 12.dp else 22.dp)) }; return }
-        Metric.WEATHER -> { WeatherTile(live.weather, modifier); return }
+        Metric.GEAR, Metric.DRIVE_MODE -> {
+            // While editing, the "Change" sign is at the bottom.
+            val sign = if (LocalLive.current) 0.dp else if (compact) 18.dp else 30.dp
+            Panel(modifier, if (compact) 14.dp else 20.dp) {
+                val inside = Modifier.fillMaxSize().padding(if (compact) 12.dp else if (low) 14.dp else 22.dp).padding(bottom = sign)
+                if (m == Metric.GEAR) GearControls(live.now.gear, inside) else ModeControls(live.now.mode, inside)
+            }
+            return
+        }
+        Metric.FUEL_LEVEL, Metric.HYBRID, Metric.ENERGY -> {
+            val sign = if (LocalLive.current) 0.dp else if (compact) 18.dp else 30.dp
+            Panel(modifier, if (compact) 14.dp else 20.dp) {
+                val inside = Modifier.fillMaxSize().padding(if (compact) 14.dp else 22.dp, if (compact) 10.dp else if (low) 14.dp else 20.dp).padding(bottom = sign)
+                if (m == Metric.ENERGY) EnergyControls(live, inside) else LevelControls(m, live, inside, low)
+            }
+            return
+        }
+        Metric.WEATHER -> { WeatherTile(live.weather, modifier, low); return }
         Metric.G_FORCE -> { BoxWithConstraints(modifier, Alignment.Center) { GForce(live, minOf(maxWidth, maxHeight)) }; return }
         else -> Unit
     }
@@ -102,24 +129,25 @@ private fun MetricTile(m: Metric, live: Live, modifier: Modifier) {
     val units = LocalUnits.current
     val dial = Dial(m, units)
     val text = m.text(v, units = units)
-    val color = if (v == null) Z4.Grey else m.tone(v).color(big = false)
+    val color = if (v == null) Z4.Grey else m.tone(v, live).color(big = false)
     val unitSize = if (compact) 18 else 28
-    val room = (if (compact) 160f else 272f) - 6f - dial.unit.length * unitSize * 0.6f
+    val room = width.value - (if (compact) 28f else 44f) - 6f - dial.unit.length * unitSize * 0.75f
     Panel(modifier, if (compact) 14.dp else 20.dp) {
         Column(
-            Modifier.fillMaxSize().padding(if (compact) 14.dp else 22.dp, if (compact) 12.dp else 22.dp),
+            Modifier.fillMaxSize().padding(if (compact) 14.dp else 22.dp, if (compact) 12.dp else if (low) 14.dp else 22.dp),
             Arrangement.SpaceBetween,
         ) {
-            Label(m.title(v, units), if (compact) 20 else 26, color = if (color == Z4.Red) Z4.Red else Z4.Grey)
+            Label(m.heading(live), if (compact) 20 else 26, color = if (color == Z4.Red) Z4.Red else Z4.Grey)
             Row {
-                Title(text, fitted(text, if (compact) 48 else 100, room), Modifier.alignByBaseline(), if (color == Z4.Red) Z4.Red else Z4.White)
+                Title(text, fitted(text, if (compact) (if (low) 38 else 48) else if (low) 64 else 100, room), Modifier.alignByBaseline(), if (color == Z4.Red) Z4.Red else Z4.White)
                 UnitText(dial.unit, unitSize, Modifier.alignByBaseline().padding(start = 6.dp))
             }
             val fraction = if (v == null) 0f else dial.fraction(v)
-            if (compact) SlantBar(fraction, color, Modifier.fillMaxWidth().height(14.dp), 12.dp, 3.dp)
+            if (m.wordOnly) Box(Modifier.height(if (compact) 14.dp else 34.dp))
+            else if (compact) SlantBar(fraction, color, Modifier.fillMaxWidth().height(14.dp), 12.dp, 3.dp)
             else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SlantBar(fraction, color, Modifier.fillMaxWidth().height(34.dp))
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                if (!low) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     val per = if (m == Metric.TRIP_TIME) m.per else 1f
                     Label(Metric.scaleText(dial.min / per), 20); Label(Metric.scaleText(dial.max / per), 20)
                 }
@@ -130,15 +158,18 @@ private fun MetricTile(m: Metric, live: Live, modifier: Modifier) {
 
 /** A weather gauge is headed by the weather itself, or by the reason why there is none. */
 @Composable
-private fun Metric.heading(live: Live) = if (this == Metric.WEATHER) live.weather?.text ?: LocalExtras.current.weatherNote ?: label else title(value(live), LocalUnits.current)
+private fun Metric.heading(live: Live) = when (this) {
+    Metric.WEATHER -> live.weather?.text ?: LocalExtras.current.weatherNote ?: label
+    else -> title(value(live), LocalUnits.current)
+}
 
-/** A large number in a panel, for the middle of the Track screen. */
+/** A large number, for the middle of the Track grid. */
 @Composable
 private fun MetricNumber(m: Metric, live: Live, width: Float, textSize: Int) {
     val v = m.value(live)
     val units = LocalUnits.current
     val text = m.text(v, units = units)
-    val bad = v != null && m.tone(v) == Tone.BAD
+    val bad = v != null && m.tone(v, live) == Tone.BAD
     Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
         Label(m.heading(live), 26, color = if (bad) Z4.Red else Z4.Grey)
         Title(text, fitted(text, textSize, width), color = if (bad) Z4.Red else Z4.White)
@@ -147,14 +178,15 @@ private fun MetricNumber(m: Metric, live: Live, width: Float, textSize: Int) {
 }
 
 @Composable
-private fun Stat(m: Metric, live: Live) {
+private fun Stat(m: Metric, live: Live, width: Float) {
     val v = m.value(live)
     val units = LocalUnits.current
-    val color = if (v != null && m.tone(v) == Tone.BAD) Z4.Red else if (m == Metric.LAUNCH && live.timerDone) Z4.Yellow else Z4.White
+    val color = if (v != null && m.tone(v, live) == Tone.BAD) Z4.Red else if (m == Metric.LAUNCH && live.timerDone) Z4.Yellow else Z4.White
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Label(m.heading(live), 20)
         Row {
-            Title(m.text(v, units = units), 34, Modifier.alignByBaseline(), color)
+            val text = m.text(v, units = units)
+            Title(text, if (m == Metric.DRIVE_MODE) fitted(text, 34, width) else 34, Modifier.alignByBaseline(), color)
             UnitText(units.name(m.unit), 20, Modifier.alignByBaseline().padding(start = 6.dp))
         }
     }
@@ -188,94 +220,161 @@ private fun Slot(editor: DashboardEditor, slot: Int, modifier: Modifier, sign: S
     }
 }
 
+/** The buttons on the right are the tabs, or while editing the ones for that. */
 @Composable
-private fun StatusBar(oil: Float?, problem: String?, size: Int, modifier: Modifier) {
-    val state = oil?.let { OilState.of(it) }
-    Box(modifier.clip(CutShape(16.dp)).background(state?.color() ?: Z4.Grey), Alignment.Center) {
-        val text = state?.message ?: problem ?: "No oil temperature yet"
-        Title(text, if (text.length > 32) size * 5 / 8 else size, Modifier.padding(horizontal = 14.dp), Z4.Ground, TextAlign.Center, lines = 2)
-    }
-}
-
-@Composable
-private fun PhoneFrame(modifier: Modifier, screen: Screen, open: (Screen) -> Unit, content: @Composable () -> Unit) =
+private fun PhoneFrame(modifier: Modifier, screen: Screen, open: (Screen) -> Unit, editor: DashboardEditor? = null, content: @Composable () -> Unit) =
     Row(modifier.padding(12.dp), Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f).fillMaxHeight()) { content() }
-        SideTabs(screen, open)
+        if (editor?.step == null) SideTabs(screen, open)
+        else Column(Modifier.width(120.dp).fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
+            val button = Modifier.weight(1f).fillMaxWidth()
+            DoneButton(editor, button, 24)
+            GridButton(editor, button, 24)
+            BoardsButton(editor, button, 17)
+        }
     }
 
+/** A page of gauges in the grid of its dashboard. While editing it has buttons for that in place of the tabs. */
 @Composable
-fun DashboardScreen(live: Live, screen: Screen, editor: DashboardEditor, source: String, problem: String?, modifier: Modifier, open: (Screen) -> Unit) {
-    val oil = live.now[Channel.OIL]
-    val units = LocalUnits.current
-    val gauges = editor.shown.gauges
+fun GaugeScreen(live: Live, screen: Screen, editor: DashboardEditor, source: String, problem: String?, modifier: Modifier, reset: () -> Unit, open: (Screen) -> Unit) {
     val editing = editor.step != null
+    val grid = editor.shown.grid
+    val units = LocalUnits.current
     if (LocalCompact.current) {
-        PhoneFrame(modifier, screen, open) {
-            Row(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Slot(editor, 0, Modifier.size(380.dp), Sign.MIDDLE) { MetricGauge(gauges[0], live, 380.dp, 94) }
-                Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth().height(58.dp), Arrangement.spacedBy(10.dp)) {
-                        if (editing) CutButton("Dashboards", Modifier.weight(1f).fillMaxHeight(), 20) { editor.go(EditStep.Boards()) }
-                        else StatusBar(oil, problem, 20, Modifier.weight(1f).fillMaxHeight())
-                        EditButton(editor, Modifier.width(if (editing) 110.dp else 58.dp).fillMaxHeight(), 20)
-                    }
-                    for (row in listOf(1, 3)) Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) {
-                        for (i in row..row + 1) Slot(editor, i, Modifier.weight(1f).fillMaxHeight()) { MetricTile(gauges[i], live, Modifier.fillMaxSize()) }
-                    }
+        PhoneFrame(modifier, screen, open, editor) {
+            Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
+                if (!grid.hasMain && problem != null) Problem(problem, 40.dp, 18)
+                if (grid.revBar) Panel(Modifier.fillMaxWidth().height(if (grid == Grid.REV_SIX) 50.dp else 66.dp), 14.dp) {
+                    val rpm = live.now.rpm ?: 0f
+                    SlantBar(rpm / 8000f, revColor(rpm), Modifier.fillMaxSize().padding(14.dp, 9.dp), 17.dp, 4.dp, 0.875f)
                 }
+                Places(live, editor, problem, 10.dp, Modifier.weight(1f).fillMaxWidth())
             }
         }
         return
     }
-    // Sport has no top row, so its gauges get that space too. The row is only there while editing.
-    val bare = screen == Screen.SPORT && !editing
-    val dial = if (bare) 580.dp else 540.dp
+    // Without the top row there is more space for the gauges.
+    val top = editing || screen != Screen.SPORT && !grid.revBar
     Column(modifier.padding(24.dp, 16.dp), Arrangement.spacedBy(14.dp)) {
-        if (!bare) Row(Modifier.fillMaxWidth().height(56.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Row(Modifier.fillMaxHeight(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                if (editing) { Title("Editing", 28); Title(editor.shown.name, 28, color = Z4.Yellow) }
-                else UnitText(problem ?: source, 20, color = if (problem == null) Z4.Cyan else Z4.Red)
+        if (top) Row(Modifier.fillMaxWidth().height(56.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                if (editing) {
+                    Title("Editing", 28); Title(editor.shown.name, 28, color = Z4.Yellow)
+                    Label("Tap a gauge to change it", 24, Modifier.padding(start = 14.dp), Z4.Cyan)
+                } else UnitText(problem ?: source, 20, color = if (problem == null) Z4.Cyan else Z4.Red)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (editing) 12.dp else 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (editing) CutButton("Dashboards", Modifier.width(200.dp).fillMaxHeight(), 24, corner = 12.dp) { editor.go(EditStep.Boards()) }
-                else {
+                if (editing) {
+                    GridButton(editor, Modifier.width(130.dp).fillMaxHeight(), 24)
+                    BoardsButton(editor, Modifier.width(200.dp).fillMaxHeight(), 24)
+                    DoneButton(editor, Modifier.width(130.dp).fillMaxHeight(), 24)
+                } else {
                     UnitText("Outside ${Metric.OUTSIDE.text(live.now.outside, units = units)} ${units.name("°C")}", 20)
                     UnitText(clock(), 20, color = Z4.White)
+                    if (screen == Screen.TRACK) ResetButton(reset)
                 }
-                EditButton(editor, Modifier.width(if (editing) 130.dp else 56.dp).fillMaxHeight(), 24)
             }
         }
-        Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(if (bare) 10.dp else 20.dp)) {
-            TileColumn(live, editor, 1, 3, Modifier.weight(1f))
-            Column(Modifier.width(dial).fillMaxHeight(), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
-                Box {
-                    Slot(editor, 0, Modifier.size(dial), Sign.MIDDLE) { MetricGauge(gauges[0], live, dial, if (bare) 142 else 132) }
-                    // Fits in the empty corner beside the octagon.
-                    if (bare) EditButton(editor, Modifier.align(Alignment.TopEnd).size(64.dp), 24)
-                }
-                if (editing) Box(Modifier.fillMaxWidth().height(64.dp), Alignment.Center) { Title("Tap a gauge to change it", 28, color = Z4.Cyan) }
-                // Without the top row, a lost connection has to be told here before the state of the oil.
-                else StatusBar(if (bare && problem != null) null else oil, problem, if (bare) 38 else 32, Modifier.fillMaxWidth().height(if (bare) 84.dp else 64.dp))
-            }
-            TileColumn(live, editor, 2, 4, Modifier.weight(1f))
+        if (!top && !grid.hasMain && problem != null) Problem(problem, 48.dp, 24)
+        if (grid.revBar) RevBar(live.now.rpm, if (editing) null else reset)
+        Places(live, editor, problem, 12.dp, Modifier.weight(1f).fillMaxWidth())
+        if (!editing) BottomTabs(screen, open)
+    }
+}
+
+private fun revColor(rpm: Float) = if (rpm > 6600f) Z4.Red else Z4.Yellow
+
+/** Lies on top of a page until it is tapped. */
+@Composable
+fun FuelBanner(level: Float?, modifier: Modifier, onDismiss: () -> Unit) {
+    val compact = LocalCompact.current
+    Row(
+        modifier.padding(if (compact) 12.dp else 24.dp).fillMaxWidth().height(if (compact) 72.dp else 96.dp).clip(CutShape(20.dp)).background(Z4.Red)
+            .clickable(onClickLabel = "Got it", role = Role.Button, onClick = onDismiss).padding(horizontal = if (compact) 24.dp else 36.dp),
+        Arrangement.SpaceBetween, Alignment.CenterVertically,
+    ) {
+        val text = if (level == null) "Low fuel" else "Low fuel, ${Metric.FUEL_LEVEL.text(level)} % left"
+        Title(text, if (compact) 32 else 46, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, Z4.Ground)
+        Title("Got it", if (compact) 24 else 32, color = Z4.Ground)
+    }
+}
+
+/** Tells about the connection when no dial does. */
+@Composable
+private fun Problem(text: String, height: Dp, size: Int) = Box(Modifier.fillMaxWidth().height(height).clip(CutShape(12.dp)).background(Z4.Grey), Alignment.Center) {
+    Title(text, if (text.length > 50) size * 3 / 4 else size, Modifier.padding(horizontal = 14.dp), Z4.Ground, TextAlign.Center, lines = 2)
+}
+
+@Composable
+private fun ResetButton(reset: () -> Unit) = CutButton("Reset peaks", Modifier.size(182.dp, 56.dp), 22, Z4.Cyan, Z4.Ground, 12.dp, onClick = reset)
+
+/** The revs across the top of a tablet. */
+@Composable
+private fun RevBar(rpm: Float?, reset: (() -> Unit)?) = Panel(Modifier.fillMaxWidth().height(110.dp)) {
+    Row(Modifier.fillMaxSize().padding(24.dp, 8.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
+        val color = revColor(rpm ?: 0f)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            SlantBar((rpm ?: 0f) / 8000f, color, Modifier.fillMaxWidth().height(60.dp), 21.dp, 5.dp, 0.875f)
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { (0..8).forEach { Label("$it", 20) } }
         }
-        BottomTabs(screen, open)
+        Column(Modifier.width(140.dp), horizontalAlignment = Alignment.End) {
+            Title(Metric.RPM.text(rpm), 50, color = if (color == Z4.Red) Z4.Red else Z4.White)
+            Label("rpm", 20)
+        }
+        if (reset != null) ResetButton(reset)
+    }
+}
+
+/** The gauges, each in its place in the grid. */
+@Composable
+private fun Places(live: Live, editor: DashboardEditor, problem: String?, gap: Dp, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val column = (maxWidth + gap) / 12
+    val row = (maxHeight + gap) / 12
+    val board = editor.shown
+    board.grid.shown(LocalCompact.current).forEach { (slot, c) ->
+        key(slot) {
+            Box(Modifier.offset(column * c.x, row * c.y).zIndex(if (c.place == Place.MAIN) 1f else 0f)) {
+                PlacedGauge(live, editor, slot, board.gauges[slot], c.place, problem, column * c.w - gap, row * c.h - gap)
+            }
+        }
     }
 }
 
 @Composable
-private fun EditButton(editor: DashboardEditor, modifier: Modifier, size: Int) =
-    if (editor.step == null) IconButton("Edit gauges", modifier, if (LocalCompact.current) 26.dp else 30.dp, onClick = { editor.edit() }) { pencil() }
-    else CutButton("Done", modifier, size, Z4.Yellow, Z4.Ground, 12.dp) { editor.done() }
-
-@Composable
-private fun TileColumn(live: Live, editor: DashboardEditor, top: Int, bottom: Int, modifier: Modifier) =
-    Column(modifier.fillMaxHeight(), Arrangement.spacedBy(16.dp)) {
-        for (i in listOf(top, bottom)) Slot(editor, i, Modifier.weight(1f).fillMaxWidth()) {
-            MetricTile(editor.shown.gauges[i], live, Modifier.fillMaxSize())
+private fun PlacedGauge(live: Live, editor: DashboardEditor, slot: Int, m: Metric, place: Place, problem: String?, width: Dp, height: Dp) {
+    val compact = LocalCompact.current
+    val all = Modifier.size(width, height)
+    when (place) {
+        Place.MAIN, Place.DIAL -> Box(all, Alignment.Center) {
+            val side = minOf(width, height)
+            val foot = place == Place.MAIN && editor.step == null
+            Slot(editor, slot, Modifier.size(side), Sign.MIDDLE) { MetricGauge(m, live, side, (side.value * if (place == Place.MAIN) 0.247f else if (side < SMALL_DIAL) 0.23f else 0.165f).toInt(), foot) }
+            if (foot) StatusFoot(live.now[Channel.OIL], problem, side, live.fuelIsLow)
+        }
+        Place.NUMBER -> Slot(editor, slot, all) {
+            val side = if (compact) 16.dp else 26.dp
+            Panel(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().padding(side, if (compact) 10.dp else 16.dp)) { Middle(m, live, (width - side * 2).value, minOf(width.value * 0.45f, height.value * 0.42f).toInt()) }
+            }
+        }
+        Place.TILE -> Slot(editor, slot, all) { MetricTile(m, live, width, height) }
+        Place.SMALL -> Slot(editor, slot, all, Sign.NONE) {
+            Panel(Modifier.fillMaxSize(), 8.dp) {
+                if (m == Metric.GEAR) GearControls(live.now.gear, Modifier.fillMaxSize().padding(if (compact) 8.dp else 14.dp, if (compact) 4.dp else 8.dp), oneRow = true)
+                else Box(Modifier.fillMaxSize().padding(start = if (compact) 10.dp else 18.dp), Alignment.CenterStart) { Stat(m, live, width.value - if (compact) 14f else 24f) }
+            }
         }
     }
+}
+
+@Composable
+private fun DoneButton(editor: DashboardEditor, modifier: Modifier, size: Int) = CutButton("Done", modifier, size, Z4.Yellow, Z4.Ground, 12.dp) { editor.done() }
+
+@Composable
+private fun BoardsButton(editor: DashboardEditor, modifier: Modifier, size: Int) = CutButton("Dashboards", modifier, size, corner = 12.dp) { editor.go(EditStep.Boards()) }
+
+@Composable
+private fun GridButton(editor: DashboardEditor, modifier: Modifier, size: Int) = CutButton("Grid", modifier, size, corner = 12.dp) { editor.go(EditStep.Grids) }
 
 @Composable
 private fun clock(): String {
@@ -286,81 +385,14 @@ private fun clock(): String {
     return format.format(now)
 }
 
-@Composable
-fun TrackScreen(live: Live, editor: DashboardEditor, modifier: Modifier, reset: () -> Unit, open: (Screen) -> Unit) {
-    val rpm = live.now.rpm ?: 0f
-    val red = rpm > 6600f
-    val revColor = if (red) Z4.Red else Z4.Yellow
-    val gauges = editor.shown.gauges
-    val editing = editor.step != null
-    if (LocalCompact.current) {
-        PhoneFrame(modifier, Screen.TRACK, open) {
-            Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth().height(66.dp), Arrangement.spacedBy(10.dp)) {
-                    if (editing) CutButton("Dashboards", Modifier.weight(1f).fillMaxHeight(), 20) { editor.go(EditStep.Boards()) }
-                    else Panel(Modifier.weight(1f).fillMaxHeight(), 14.dp) {
-                        SlantBar(rpm / 8000f, revColor, Modifier.fillMaxSize().padding(14.dp, 9.dp), 17.dp, 4.dp, 0.875f)
-                    }
-                    EditButton(editor, Modifier.width(if (editing) 110.dp else 66.dp).fillMaxHeight(), 20)
-                }
-                Row(Modifier.weight(1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Slot(editor, 0, Modifier.size(306.dp), Sign.MIDDLE) { MetricGauge(gauges[0], live, 306.dp, 50) }
-                    Panel(Modifier.weight(1f).fillMaxHeight()) {
-                        Column(Modifier.fillMaxSize().padding(16.dp, 10.dp), Arrangement.spacedBy(8.dp)) {
-                            Slot(editor, 1, Modifier.fillMaxWidth().weight(1f)) { Middle(gauges[1], live, 400f, 96) }
-                            Row(Modifier.fillMaxWidth().height(70.dp), Arrangement.spacedBy(8.dp)) {
-                                for (i in 3..5) Slot(editor, i, Modifier.weight(1f).fillMaxHeight(), Sign.NONE) { Box(Modifier.padding(start = 6.dp)) { Stat(gauges[i], live) } }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return
-    }
-    Column(modifier.padding(24.dp, 20.dp), Arrangement.spacedBy(14.dp)) {
-        if (editing) Row(Modifier.fillMaxWidth().height(114.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Title("Editing", 32); Title(editor.shown.name, 32, color = Z4.Yellow) }
-                Label("Tap a gauge to change it", 26, color = Z4.Cyan)
-            }
-            CutButton("Dashboards", Modifier.size(200.dp, 64.dp), 24, corner = 12.dp) { editor.go(EditStep.Boards()) }
-            EditButton(editor, Modifier.size(130.dp, 64.dp), 24)
-        }
-        else Panel(Modifier.fillMaxWidth().height(114.dp)) {
-            Row(Modifier.fillMaxSize().padding(24.dp, 10.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                    SlantBar(rpm / 8000f, revColor, Modifier.fillMaxWidth().height(60.dp), 21.dp, 5.dp, 0.875f)
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { (0..8).forEach { Label("$it", 20) } }
-                }
-                Column(Modifier.width(150.dp), horizontalAlignment = Alignment.End) {
-                    Title(Metric.RPM.text(live.now.rpm), 50, color = if (red) Z4.Red else Z4.White)
-                    Label("rpm", 20)
-                }
-                EditButton(editor, Modifier.size(64.dp), 24)
-            }
-        }
-        Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Slot(editor, 0, Modifier.size(410.dp), Sign.MIDDLE) { MetricGauge(gauges[0], live, 410.dp, 68) }
-            Slot(editor, 1, Modifier.size(410.dp, 360.dp)) {
-                Panel(Modifier.fillMaxSize(), 28.dp) { Box(Modifier.fillMaxSize().padding(26.dp, 16.dp)) { Middle(gauges[1], live, 350f, 184) } }
-            }
-            Slot(editor, 2, Modifier.size(340.dp), Sign.MIDDLE) { MetricGauge(gauges[2], live, 340.dp, 56) }
-        }
-        Panel(Modifier.fillMaxWidth().height(88.dp)) {
-            Row(Modifier.fillMaxSize().padding(start = 18.dp, end = 22.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                for (i in 3..7) Slot(editor, i, Modifier.weight(1f).height(72.dp), Sign.NONE) { Box(Modifier.padding(start = 10.dp)) { Stat(gauges[i], live) } }
-                CutButton("Reset peaks", Modifier.size(182.dp, 60.dp), 22, Z4.Cyan, Z4.Ground, 12.dp, onClick = reset)
-            }
-        }
-        BottomTabs(Screen.TRACK, open)
-    }
-}
-
-/** The middle of the Track screen. */
+/** A gauge as a large number. */
 @Composable
 private fun Middle(m: Metric, live: Live, width: Float, textSize: Int) = when (m) {
     Metric.MUSIC -> MusicControls(Modifier.fillMaxSize())
+    Metric.FUEL_LEVEL, Metric.HYBRID -> LevelControls(m, live, Modifier.fillMaxSize().padding(bottom = if (LocalLive.current) 0.dp else 30.dp))
+    Metric.ENERGY -> EnergyControls(live, Modifier.fillMaxSize().padding(bottom = if (LocalLive.current) 0.dp else 30.dp))
+    Metric.DRIVE_MODE -> ModeControls(live.now.mode, Modifier.fillMaxSize().padding(bottom = if (LocalLive.current) 0.dp else 30.dp))
+    Metric.GEAR -> GearControls(live.now.gear, Modifier.fillMaxSize().padding(bottom = if (LocalLive.current) 0.dp else 30.dp))
     Metric.G_FORCE -> BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) { GForce(live, minOf(maxWidth, maxHeight)) }
     else -> MetricNumber(m, live, width, textSize)
 }

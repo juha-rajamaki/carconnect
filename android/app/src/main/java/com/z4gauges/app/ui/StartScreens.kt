@@ -3,8 +3,6 @@ package com.z4gauges.app.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,10 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,13 +27,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -50,9 +41,8 @@ import com.z4gauges.app.Connection
 import com.z4gauges.app.data.Car
 import com.z4gauges.app.data.Channel
 import com.z4gauges.app.data.Engine
-import com.z4gauges.app.data.FuelUnit
 import com.z4gauges.app.data.OilLimits
-import com.z4gauges.app.data.Units
+import com.z4gauges.app.data.Page
 import com.z4gauges.app.data.Readings
 
 // ---------- Engine choice
@@ -91,8 +81,7 @@ private fun EngineCard(engine: Engine, modifier: Modifier, onConnect: () -> Unit
             Label(engine.kind, if (compact) 20 else 26, color = sub)
         }
         Column {
-            Spec("Daily", "Engine speed", ink, sub)
-            Spec("Sport", engine.sportGauge, ink, sub)
+            for (page in listOf(Page.DAILY, Page.SPORT)) Spec(page.title, page.gauges[0].label, ink, sub)
         }
         CutButton(
             if (on) "Connect" else "Coming later", Modifier.fillMaxWidth().height(if (compact) 60.dp else 84.dp).semantics { if (on) contentDescription = "Connect ${engine.code}" }, if (compact) 22 else 28,
@@ -111,77 +100,10 @@ private fun Spec(name: String, value: String, ink: Color, sub: Color) {
     ) { Label(name, if (compact) 19 else 24, color = sub); Label(value, if (compact) 19 else 24, color = ink) }
 }
 
-// ---------- Settings
+// ---------- Connection
 
 @Composable
 private fun GearButton(side: Dp, onClick: () -> Unit) = IconButton("Settings", Modifier.size(side), side * 0.6f, onClick = onClick) { gear() }
-
-@Composable
-fun SettingsScreen(modifier: Modifier, cars: List<Car>, chosen: Car, choose: (Car) -> Unit, units: Units, use: (Units) -> Unit, adapter: Adapter, useAdapter: (Adapter) -> Unit, onDone: () -> Unit) {
-    val compact = LocalCompact.current
-    val gap = if (compact) 10.dp else 16.dp
-    Column(modifier.padding(if (compact) 12.dp else 24.dp, if (compact) 12.dp else 20.dp), Arrangement.spacedBy(if (compact) 10.dp else 18.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Title("Settings", if (compact) 30 else 52)
-            CutButton("Done", Modifier.size(if (compact) 130.dp else 180.dp, if (compact) 48.dp else 60.dp), if (compact) 20 else 24, Z4.Yellow, Z4.Ground, 12.dp, onClick = onDone)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(gap)) {
-            Label(if (cars.size > 1) "Choose your car" else "Your car", if (compact) 22 else 32, color = Z4.White)
-            Column(Modifier.selectableGroup(), Arrangement.spacedBy(gap)) {
-            cars.forEach { car ->
-                val on = car == chosen
-                val shape = CutShape(if (compact) 14.dp else 20.dp)
-                Row(
-                    Modifier.fillMaxWidth().height(if (compact) 62.dp else 112.dp).clip(shape).background(Z4.Face)
-                        .border(if (on) 4.dp else 2.dp, if (on) Z4.Yellow else Z4.Line, shape)
-                        .selectable(on, role = Role.RadioButton) { choose(car) }.padding(horizontal = if (compact) 20.dp else 32.dp),
-                    Arrangement.spacedBy(if (compact) 18.dp else 28.dp), Alignment.CenterVertically,
-                ) {
-                    Canvas(Modifier.size(if (compact) 24.dp else 36.dp)) {
-                        val line = size.width * 0.12f
-                        drawCircle(if (on) Z4.Yellow else Z4.Grey, (size.width - line) / 2, style = Stroke(line))
-                        if (on) drawCircle(Z4.Yellow, size.width * 0.26f)
-                    }
-                    Title(car.plate, if (compact) 26 else 40, Modifier.width(if (compact) 130.dp else 200.dp))
-                    Label(car.color, if (compact) 20 else 28, Modifier.weight(1f))
-                    Image(painterResource(car.picture), null, Modifier.fillMaxHeight().padding(vertical = if (compact) 6.dp else 10.dp))
-                }
-            }
-            }
-            Choice("Adapter", Adapter.entries.map { it.short }, adapter.ordinal, Modifier.fillMaxWidth()) { useAdapter(Adapter.entries[it]) }
-            val choices = listOf<@Composable (Modifier) -> Unit>(
-                { Choice("Speed and distance", listOf("km/h", "mph"), if (units.miles) 1 else 0, it) { i -> use(units.copy(miles = i == 1)) } },
-                { Choice("Temperature", listOf("°C", "°F"), if (units.fahrenheit) 1 else 0, it) { i -> use(units.copy(fahrenheit = i == 1)) } },
-                { Choice("Pressure", listOf("bar", "psi"), if (units.psi) 1 else 0, it) { i -> use(units.copy(psi = i == 1)) } },
-                { Choice("Fuel use", listOf("l/100", "mpg US", "mpg UK"), units.fuel.ordinal, it) { i -> use(units.copy(fuel = FuelUnit.entries[i])) } },
-            )
-            if (!compact) Label("Units", 32, Modifier.padding(top = gap), Z4.White)
-            choices.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (compact) 24.dp else 48.dp)) { pair.forEach { it(Modifier.weight(1f)) } }
-            }
-        }
-        Label("Weather data by Open-Meteo.com, CC BY 4.0", if (compact) 16 else 20)
-    }
-}
-
-/** Choices side by side, of which number [chosen] is in use. TalkBack reads [name] with each. */
-@Composable
-private fun Choice(name: String, options: List<String>, chosen: Int, modifier: Modifier, choose: (Int) -> Unit) {
-    val compact = LocalCompact.current
-    Row(
-        modifier.height(if (compact) 50.dp else 72.dp).selectableGroup(), Arrangement.spacedBy(if (compact) 6.dp else 10.dp), Alignment.CenterVertically,
-    ) {
-        Label(name, if (compact) 18 else 26, Modifier.weight(1f), lines = 2)
-        options.forEachIndexed { i, text ->
-            val on = i == chosen
-            Box(
-                Modifier.width(if (compact) 88.dp else 122.dp).fillMaxHeight().clip(CutShape(if (compact) 10.dp else 14.dp)).background(if (on) Z4.Yellow else Z4.Button)
-                    .selectable(on, role = Role.RadioButton) { choose(i) }.semantics { contentDescription = "$name: $text" },
-                Alignment.Center,
-            ) { Title(text, if (compact) 17 else 24, color = if (on) Z4.Ground else Z4.White) }
-        }
-    }
-}
 
 @Composable
 fun ConnectScreen(modifier: Modifier, engine: Engine, car: Car, adapter: Adapter, state: Connection, opened: Boolean, onSettings: () -> Unit, onRetry: () -> Unit, onSimulate: () -> Unit, onOpen: () -> Unit) {

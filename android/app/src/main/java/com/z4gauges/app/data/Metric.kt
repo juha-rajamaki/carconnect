@@ -46,9 +46,26 @@ enum class Metric(
     FUEL_LOW("Low-side fuel", "bar", 1, 0f, 8f, 2f, value = { it.now[Channel.FUEL_LOW] }),
     FUEL_HIGH("High-side fuel", "bar", 0, 0f, 200f, 40f, value = { it.now[Channel.FUEL_HIGH] }),
     GEARBOX("Gearbox oil", "°C", 0, 20f, 140f, 20f, value = { it.now[Channel.GEARBOX] }),
-    TIMING_SPREAD("Timing spread", "°", 1, 0f, 10f, 2f, tone = { Tone.INFO }, value = { it.now[Channel.TIMING_SPREAD] });
+    TIMING_SPREAD("Timing spread", "°", 1, 0f, 10f, 2f, tone = { Tone.INFO }, value = { it.now[Channel.TIMING_SPREAD] }),
+    HYBRID("Hybrid battery", "%", 0, 0f, 100f, 20f, tone = { if (it <= 10f) Tone.NORMAL else Tone.COLD }, value = { it.now[Channel.HYBRID] }),
+    /** Park, reverse and neutral are the numbers of [Gear], below the first gear. */
+    GEAR("Gear", "", 0, 0f, 8f, 1f, value = { it.now.gear?.number?.toFloat() }),
+    /** 1 when the driver changes gear. */
+    GEAR_MODE("Gear mode", "", 0, 0f, 4f, 1f, value = { live -> live.now.gear?.manual?.let { if (it) 1f else 0f } }),
+    /** BMW's number of the [DriveMode]. */
+    DRIVE_MODE("Drive mode", "", 0, 0f, 4f, 1f, value = { it.now.mode?.code?.toFloat() }),
+    /** The value is the fuel alone, for the list of gauges. */
+    ENERGY("Fuel and battery", "%", 0, 0f, 100f, 20f, small = false, tone = { if (it <= 10f) Tone.BAD else Tone.NORMAL }, value = { it.now.fuelLevel });
+
+    /** How full something is. Drawn as a tank or a battery. */
+    val isLevel get() = this == FUEL_LEVEL || this == HYBRID
+
+    /** Shows a word, so a scale and a bar would mean nothing. */
+    val wordOnly get() = this == GEAR_MODE || this == DRIVE_MODE
 
     fun tone(v: Float) = tone.invoke(v)
+    /** The fuel level is low at a different point in each car. */
+    fun tone(v: Float, live: Live) = if ((this == FUEL_LEVEL || this == ENERGY) && v <= live.lowFuel) Tone.BAD else tone(v)
 
     /** The name, with a warning when the road may be icy. */
     fun title(v: Float?, units: Units = Units()) = if (this == OUTSIDE && v != null && v <= ICE) "Ice risk outside" else name(units)
@@ -58,6 +75,9 @@ enum class Metric(
 
     /** [value] is in the units of this class, and the text in [units]. */
     fun text(value: Float?, big: Boolean = false, units: Units = Units()): String {
+        if (this == GEAR && value != null) return Gear.name(value.roundToInt())
+        if (this == GEAR_MODE && value != null) return if (value > 0f) "Manual" else "Auto"
+        if (this == DRIVE_MODE && value != null) return DriveMode.of(value.roundToInt())?.label ?: NONE
         val v = units.convert(value ?: return NONE, unit)
         return when {
             this == RPM || this == PEAK_RPM -> ((v / 10).roundToInt() * 10).toString()
@@ -68,7 +88,7 @@ enum class Metric(
     }
 
     /** Numbers around the big gauge. */
-    fun scale(units: Units = Units()): List<String> = Dial(this, units).run { (0..((max - min) / step).roundToInt()).map { scaleText((min + it * step) / per) } }
+    fun scale(units: Units = Units()): List<String> = Dial(this, units).run { (0..((max - min) / step).roundToInt()).map { if (wordOnly) "" else scaleText((min + it * step) / per) } }
     /** Blocks on the big gauge: about 26, and always a whole number between two scale numbers. */
     fun segments(units: Units = Units()): Int { val gaps = scale(units).size - 1; return gaps * (26f / gaps).roundToInt() }
 

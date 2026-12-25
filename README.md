@@ -19,17 +19,18 @@ You can also try the app without a car, using a simulated drive.
 | Screen | Contents |
 |---|---|
 | **Car** | Connection status and a picture of your car |
-| **Daily** | For calm driving: revs, battery, weather, fuel level and music buttons |
-| **Sport** | For brisk driving: boost, revs, oil, intake air and peak boost |
-| **Track** | Revs, boost, speed, G-force, 0–100 km/h time and peak values |
+| **Daily** | For calm driving: speed, battery, fuel level, hybrid battery and music buttons |
+| **Sport** | For brisk driving: revs with boost and oil beside them, battery, gear, fuel level and intake air |
+| **Track** | Rev bar, boost, speed, G-force, oil, coolant and 0–100 km/h time |
 | **Data** | Every reading with its lowest and highest value |
 
 It also has:
 
-- gauges you can swap on Daily, Sport and Track, and your own dashboards saved by name
+- twelve grid templates, including a triple gauge, with gauges you can swap, and your own dashboards saved by name
+- gear and hybrid battery gauges for the G20 (not tested on a car yet)
 - buttons for Spotify or whatever else plays on the same device
 - metric, US and UK units
-- a full-screen warning when the oil gets too hot
+- a full-screen warning when the oil gets too hot, and a low-fuel warning
 - drive time, distance, average speed and average fuel use
 - an ice warning when it is 3 °C or colder outside
 

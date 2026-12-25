@@ -17,9 +17,10 @@ The pictures show the simulated drive.
 
 ## 2. Settings
 
-Press the gear.
+Press the gear. The settings are on four tabs.
 
-- **Choose your car** only changes the picture, not the gauges. It offers the cars that have the engine you chose last: two Z4s for the N54, and the G20 for the B48. The headlights of the red Z4 and the G20 switch on when the car page opens.
+- **Gauges** shows the grid of Daily, Sport and Track. Tap one to edit it. See [Change the gauges](#change-the-gauges).
+- **Car** only changes the picture, not the gauges. It offers the cars that have the engine you chose last: two Z4s for the N54, and the G20 for the B48. The headlights of the red Z4 and the G20 switch on when the car page opens.
 - **Adapter** chooses between the OBDLink CX and the MHD Wi-Fi adapter. The B48 works only with the CX. For the MHD, plug it in, switch the ignition on and join its Wi-Fi (the name starts with MHD) in Android's settings. If Android says the network has no internet, choose to stay connected. Close the MHD app first.
 - **Units** sets speed (km/h or mph), temperature (°C or °F), pressure (bar or psi) and fuel use (l/100 km, or miles per US or UK gallon). Trip distance and wind follow the speed. With mph, the acceleration time is 0–60 mph instead of 0–100 km/h.
 
@@ -28,7 +29,7 @@ Press the gear.
 
 ## 3. Daily
 
-For calm driving: engine speed with the driving speed below it, battery, weather, fuel level and music. The bar shows the engine's state: cold, warming up, ready or too hot. If the connection is lost, the same bar tells you why, and the app keeps trying to reconnect.
+For calm driving: speed, battery, fuel level, hybrid battery and music. On a Z4 the hybrid battery shows "–", so choose another gauge there. The foot of the big gauge shows the engine's state: cold, warming up, ready, low on fuel or too hot. If the connection is lost, it tells you why, and the app keeps trying to reconnect.
 
 ![Daily](screenshots/daily.webp)
 
@@ -44,18 +45,44 @@ The buttons control Spotify or any other player on the same device, and need no 
 
 ### Change the gauges
 
-This works the same way on Daily, Sport and Track. Each has its own gauges and dashboards.
+This works the same way on Daily, Sport and Track. Each has its own grid, gauges and dashboards. You do not need to be connected to the car.
 
-1. Press the **pencil** and tap a gauge.
-2. Choose a new gauge from the list, which shows the value the car gives right now. If that gauge is already on the screen, the two change places. Music and G-force do not fit in the small places at the bottom of Track, so they are not listed there.
-3. Press **Done**. **Reset all** in the list brings back the original gauges.
+1. Press the gear on the first page or the car page, and tap the page on the **Gauges** tab.
+2. Press **Grid** to choose where the gauges are. Your gauges move to the new grid.
+3. Tap a gauge and choose a new gauge from the list, which shows the value the car gives right now. If that gauge is already on the screen, the two change places. Music, G-force and Fuel and battery do not fit in the smallest places, so they are not listed there.
+4. Press **Done**. **Reset all** in the list brings back the original grid and gauges.
 
 ![Editing](screenshots/edit.webp)
 ![List of gauges](screenshots/picker.webp)
+![Grids](screenshots/grids.webp)
+
+| Grid | Places |
+|---|---|
+| **Centre dial** | A big gauge in the middle and four tiles. The original of Daily |
+| **Five dials** | A big gauge in the middle and two small ones on both sides |
+| **Rev bar and six** | Rev bar and six gauges below it. The original of Track |
+| **Rev bar** | Rev bar, two gauges, a large number and five small ones |
+| **Triple gauge** | A big gauge with a smaller one attached on both sides |
+| **Triple and four** | The same with four small places below. The original of Sport |
+| **Side dial** | A big gauge on the left and four tiles |
+| **Dial and six** | A big gauge in the middle and six tiles |
+| **Twin dials** | Two gauges and four small places |
+| **Three dials** | Three gauges and four tiles |
+| **Six tiles**, **Eight tiles** | Tiles only |
+
+### Gear, driving mode and hybrid battery
+
+These gauges work with the 3 Series G20 and the OBDLink CX. They have not been tested on a car yet.
+
+- **Gear** shows P, R, N and all eight gears, with the one in use on yellow. The letter in the corner is A when the gearbox changes gear by itself (D and S) and M when you do.
+- **Gear mode** shows only Auto or Manual.
+- **Drive mode** shows the mode chosen with the buttons in the car: Sport, Hybrid, Electric, Comfort, Eco Pro or Adaptive, with the one in use on yellow. A version of a mode, such as Individual, and Battery Control are named at the top. The app only shows the mode and cannot change it.
+- **Hybrid battery** shows the charge of the 330e's drive battery, drawn as a battery that fills up. Other models show "–".
+- **Fuel and battery** shows both in one gauge: the fuel rises on the left side and the hybrid battery on the right.
 
 ### Save your own dashboards
 
-Press the **pencil → Dashboards**.
+Start editing a page and press **Dashboards**.
 
 - **Save as new** saves the gauges on screen under a new name. The old dashboard does not change.
 - **Use** switches to a dashboard.
@@ -65,13 +92,13 @@ Press the **pencil → Dashboards**.
 
 ## 4. Sport
 
-For brisk driving: boost, revs, engine oil, intake air and peak boost. On a tablet there is no clock or outside temperature here, so the gauges are larger.
+For brisk driving: revs with the driving speed below them, boost and engine oil on the sides, and battery, gear, fuel level and intake air below. The gear is shown only for the G20. On a tablet there is no clock or outside temperature here, so the gauges are larger.
 
 ![Sport](screenshots/sport.webp)
 
 ## 5. Track
 
-Revs, boost, speed and G-force, with small gauges below. The 0–100 timer starts by itself when the car sets off from standstill. **Reset peaks** clears the peak values.
+The revs in a bar on top, and below it boost, speed, G-force, engine oil, coolant and the 0–100 time. The 0–100 timer starts by itself when the car sets off from standstill. **Reset peaks**, on a tablet, clears the peak values, which have their own gauges.
 
 ![Track](screenshots/track.webp)
 
@@ -89,9 +116,13 @@ The warning fills the screen at 130 °C. It can appear again only after the oil 
 
 ![Oil warning](screenshots/alert.webp)
 
+## 8. Low fuel
+
+A red bar tells you when the fuel is low, on any page with gauges. Tap it to close it. It comes back only after you have filled up, or when you connect again. The limit is 25 % for the G20 and 15 % for the Z4. The fuel gauge runs from E to F and turns red below the same limit.
+
 ## On a phone
 
-On a phone the buttons are on the right. Track shows two large and three small gauges.
+On a phone the buttons are on the right. The **Rev bar** grid shows two large and three small gauges.
 
 ![Phone](screenshots/phone.webp)
 

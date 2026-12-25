@@ -5,34 +5,36 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * The screens with gauges the user can change, each with its own dashboards. [gauges] are the original ones.
- * Daily and Sport: the big gauge, then top left, top right, bottom left and bottom right.
- * Track: left, middle and right, then the small ones from left to right.
+ * The screens with gauges the user can change, each with its own dashboards.
+ * [grid] and [gauges] are the original ones, the gauges in the order of the grid's places.
  */
-enum class Page(val title: String, val key: String, val gauges: List<Metric>) {
-    DAILY("Daily", "dashboards", listOf(Metric.RPM, Metric.BATTERY, Metric.WEATHER, Metric.FUEL_LEVEL, Metric.MUSIC)),
-    SPORT("Sport", "sport", listOf(Metric.BOOST, Metric.RPM, Metric.OIL, Metric.INTAKE, Metric.PEAK_BOOST)),
+enum class Page(val title: String, val key: String, val gauges: List<Metric>, val grid: Grid = Grid.CENTRE) {
+    DAILY("Daily", "dashboards", listOf(Metric.SPEED, Metric.BATTERY, Metric.MUSIC, Metric.FUEL_LEVEL, Metric.HYBRID)),
+    SPORT("Sport", "sport", listOf(Metric.RPM, Metric.BOOST, Metric.OIL, Metric.BATTERY, Metric.GEAR, Metric.FUEL_LEVEL, Metric.INTAKE), Grid.TRIPLE_FOUR),
     TRACK("Track", "track", listOf(
-        Metric.BOOST, Metric.SPEED, Metric.G_FORCE, Metric.LAUNCH, Metric.PEAK_BOOST, Metric.PEAK_RPM, Metric.OIL, Metric.COOLANT,
-    ));
+        Metric.BOOST, Metric.SPEED, Metric.G_FORCE, Metric.OIL, Metric.COOLANT, Metric.LAUNCH,
+    ), Grid.REV_SIX);
 
-    fun fits(slot: Int, metric: Metric) = metric.small || this != TRACK || slot < 3
-    fun accepts(all: List<Metric>) = all.size == gauges.size && all.toSet().size == all.size && all.withIndex().all { (i, m) -> fits(i, m) }
+    /** What the page had before the grid could be chosen. */
+    val firstGrid get() = if (this == TRACK) Grid.TRACK else Grid.CENTRE
+
+    fun accepts(all: List<Metric>, grid: Grid = this.grid) =
+        all.size == grid.cells.size && all.toSet().size == all.size && all.withIndex().all { (i, m) -> grid.fits(i, m) }
 
     /**
      * Puts [metric] in [slot]. If it is already shown elsewhere, the two change places. When the old gauge
      * is too large for that place, a gauge that is not shown yet goes there instead.
      */
-    fun put(all: List<Metric>, slot: Int, metric: Metric): List<Metric> {
+    fun put(all: List<Metric>, slot: Int, metric: Metric, grid: Grid = this.grid): List<Metric> {
         val from = all.indexOf(metric)
         val old = all[slot]
-        val other = if (from < 0 || fits(from, old)) old else (gauges + Metric.entries).first { it !in all && fits(from, it) }
+        val other = if (from < 0 || grid.fits(from, old)) old else (gauges + Metric.entries).first { it !in all && grid.fits(from, it) }
         return all.mapIndexed { i, m -> if (i == slot) metric else if (i == from) other else m }
     }
 }
 
-/** A named set of gauges for one [Page]. */
-data class Dashboard(val name: String, val gauges: List<Metric>) {
+/** A named set of gauges for one [Page], one for each place of [grid]. */
+data class Dashboard(val name: String, val gauges: List<Metric>, val grid: Grid = Grid.CENTRE) {
     companion object {
         const val NAME_LENGTH = 16
         fun cleanName(text: String) = text.filterNot { it.isISOControl() }.take(NAME_LENGTH).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
@@ -41,7 +43,7 @@ data class Dashboard(val name: String, val gauges: List<Metric>) {
 
 /** The saved dashboards of a page, never empty, and which of them is in use. */
 data class Dashboards(val all: List<Dashboard>, val used: Int = 0) {
-    constructor(page: Page) : this(listOf(Dashboard(page.title, page.gauges)))
+    constructor(page: Page) : this(listOf(Dashboard(page.title, page.gauges, page.grid)))
 
     val current get() = all[used]
 
@@ -53,19 +55,21 @@ data class Dashboards(val all: List<Dashboard>, val used: Int = 0) {
     /** True when a dashboard other than [except] already has this name. */
     fun taken(name: String, except: Int?) = all.withIndex().any { (i, b) -> i != except && b.name.equals(name.trim(), ignoreCase = true) }
 
-    /** The number in use on the first line, then a line for each dashboard. */
-    fun save() = (listOf("$used") + all.map { b -> b.gauges.joinToString(",") { it.name } + "\t" + b.name }).joinToString("\n")
+    /** The number in use on the first line, then a line for each dashboard: grid, gauges and name. */
+    fun save() = (listOf("$used") + all.map { b -> b.grid.name + ":" + b.gauges.joinToString(",") { it.name } + "\t" + b.name }).joinToString("\n")
 
     companion object {
         const val MOST = 20
 
-        /** Reads [save]'s text. Gauges that make no sense become the original ones, and unusable lines are left out. */
+        /** Reads [save]'s text. Gauges that make no sense become the original ones, and unusable lines are left out. Older versions saved no grid. */
         fun load(text: String?, page: Page): Dashboards {
             val lines = text.orEmpty().split("\n")
             val all = lines.drop(1).mapNotNull { line ->
                 val name = Dashboard.cleanName(line.substringAfter('\t', "")).trim()
-                val gauges = line.substringBefore('\t').split(",").mapNotNull { n -> Metric.entries.firstOrNull { it.name == n } }
-                if (name.isEmpty()) null else Dashboard(name, if (page.accepts(gauges)) gauges else page.gauges)
+                val places = line.substringBefore('\t')
+                val grid = if (':' in places) Grid.entries.firstOrNull { it.name == places.substringBefore(':') } else page.firstGrid
+                val gauges = places.substringAfter(':').split(",").mapNotNull { n -> Metric.entries.firstOrNull { it.name == n } }
+                if (name.isEmpty()) null else if (grid != null && page.accepts(gauges, grid)) Dashboard(name, gauges, grid) else Dashboard(name, page.gauges, page.grid)
             }.take(MOST)
             return if (all.isEmpty()) Dashboards(page) else Dashboards(all, lines[0].toIntOrNull()?.takeIf { it in all.indices } ?: 0)
         }
@@ -76,6 +80,8 @@ data class Dashboards(val all: List<Dashboard>, val used: Int = 0) {
 sealed interface EditStep {
     data object Gauges : EditStep
     data class Pick(val slot: Int) : EditStep
+    /** The list of grids. */
+    data object Grids : EditStep
     /** The list of dashboards. [deleting] is waiting for a yes or no. */
     data class Boards(val deleting: Int? = null) : EditStep
     /** Typing a name: for dashboard [board], or for a new one when it is null. */
@@ -107,8 +113,13 @@ class DashboardEditor(val page: Page, stored: String?, private val store: (Strin
     fun done() { keepDraft(); step = null }
     fun go(next: EditStep) { if (step != null) step = next }
 
-    fun put(slot: Int, metric: Metric) { draft = shown.copy(gauges = page.put(shown.gauges, slot, metric)); step = EditStep.Gauges }
-    fun reset() { draft = shown.copy(gauges = page.gauges); step = EditStep.Gauges }
+    fun put(slot: Int, metric: Metric) { draft = shown.copy(gauges = page.put(shown.gauges, slot, metric, shown.grid)); step = EditStep.Gauges }
+    /** Moves the gauges to another grid. Gauges that had no place in the previous grid come back from the saved dashboard. */
+    fun use(grid: Grid) {
+        if (grid != shown.grid) draft = shown.copy(gauges = grid.fill(shown.gauges + saved.current.gauges + page.gauges), grid = grid)
+        step = EditStep.Gauges
+    }
+    fun reset() { draft = shown.copy(gauges = page.gauges, grid = page.grid); step = EditStep.Gauges }
 
     fun use(index: Int) { keepDraft(); save(saved.copy(used = index)); step = null }
     fun editBoard(index: Int) { if (index != saved.used) use(index).also { edit() } else step = EditStep.Gauges }
@@ -138,7 +149,7 @@ class DashboardEditor(val page: Page, stored: String?, private val store: (Strin
         when (val s = step) {
             is EditStep.Name -> step = EditStep.Boards()
             is EditStep.Boards -> step = if (s.deleting != null) EditStep.Boards() else EditStep.Gauges
-            is EditStep.Pick -> step = EditStep.Gauges
+            is EditStep.Pick, EditStep.Grids -> step = EditStep.Gauges
             else -> done()
         }
     }

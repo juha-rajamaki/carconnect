@@ -19,6 +19,7 @@ import com.z4gauges.app.data.Channel
 import com.z4gauges.app.data.DashboardEditor
 import com.z4gauges.app.data.EditStep
 import com.z4gauges.app.data.Engine
+import com.z4gauges.app.data.FuelAlarm
 import com.z4gauges.app.data.FuelUnit
 import com.z4gauges.app.data.LaunchTimer
 import com.z4gauges.app.data.Metric
@@ -33,6 +34,7 @@ import com.z4gauges.app.data.Trip
 import com.z4gauges.app.data.TripMeter
 import com.z4gauges.app.data.Units
 import com.z4gauges.app.data.Weather
+import com.z4gauges.app.ui.SettingsTab
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -55,7 +57,11 @@ data class Live(
     val trail: List<Pair<Float, Float>>,
     val trip: Trip = Trip(),
     val weather: Weather? = null,
-)
+    /** The fuel level, in percent, at which the car is running low. */
+    val lowFuel: Float = 15f,
+) {
+    val fuelIsLow get() = now.fuelLevel.let { it != null && it <= lowFuel }
+}
 
 /** How far the connection is: 0 looking for the dongle, 1 the engine computer, 2 the sensors, 3 connected. */
 data class Connection(
@@ -78,6 +84,7 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val drive = SimulatedDrive()
     private val motion = MotionSensor(app)
     private var alarm = OilAlarm()
+    private var fuelAlarm = FuelAlarm(15f)
     /** Both are timed all the time, so that changing the units shows the right one. */
     private var launches = newLaunches()
     private val launch get() = launches.getValue(units.miles)
@@ -91,6 +98,8 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     /** The screen that settings go back to. */
     private var beforeSettings = Screen.ENGINE
+    /** Kept here, because a warning replaces the settings for a while. */
+    var settingsTab by mutableStateOf(SettingsTab.GAUGES)
     /** True when the car should be connected. Opening settings from the connection screen keeps the connection. */
     val active get() = (if (screen == Screen.SETTINGS) beforeSettings else screen) != Screen.ENGINE
     /** The Z4 chosen in the settings. Remembered between starts. */
@@ -115,11 +124,13 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val editors = Page.entries.associateWith { p ->
         DashboardEditor(p, settings.getString(p.key, null)) { settings.edit().putString(p.key, it).apply() }
     }
+    /** The page whose gauges were last changed from the settings. */
+    private var editPage by mutableStateOf(Page.DAILY)
     /** The dashboards of the screen that is open, and changes to them. */
-    val editor get() = editors.getValue(when (screen) { Screen.SPORT -> Page.SPORT; Screen.TRACK -> Page.TRACK; else -> Page.DAILY })
+    val editor get() = editors.getValue(when (screen) { Screen.SPORT -> Page.SPORT; Screen.TRACK -> Page.TRACK; Screen.SETTINGS -> editPage; else -> Page.DAILY })
     val music = Music(app)
     val weather: WeatherSource = WeatherSource(app, settings) { live = live?.copy(weather = weatherNow()); calm = calm?.copy(weather = weatherNow()) }
-    val weatherShown get() = inGauges() && (Metric.WEATHER in editor.shown.gauges || editor.step is EditStep.Pick)
+    val weatherShown get() = (inGauges() || editor.step != null) && (Metric.WEATHER in editor.shown.gauges || editor.step is EditStep.Pick)
     var simulated by mutableStateOf(false)
         private set
     /** True from the first time the gauges are opened. Measuring goes on in the car view and over a reconnection. */
@@ -133,6 +144,9 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     var calm by mutableStateOf<Live?>(null)
         private set
     var alert by mutableStateOf(false)
+        private set
+    /** True from the moment the fuel gets low until the user has seen it. */
+    var fuelAlert by mutableStateOf(false)
         private set
     /** Result of the last car check, while it is on screen. */
     var report by mutableStateOf<String?>(null)
@@ -149,6 +163,11 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun openSettings() { if (screen != Screen.SETTINGS) beforeSettings = screen; open(Screen.SETTINGS) }
     fun closeSettings() = open(beforeSettings)
+    /** Changes the gauges of [page] on top of the settings, which come back when it is done. */
+    fun gridOf(page: Page) = editors.getValue(page).shown.grid
+    fun editGauges(page: Page) { editPage = page; editor.edit() }
+    /** Gauges without values, for changing them before the car is connected. */
+    fun empty() = Live(nothing(), emptyMap(), Peaks(null, null, 0f), null, false, emptyList(), weather = weatherNow(), lowFuel = engine.lowFuel)
 
     fun use(choice: Units) {
         units = choice
@@ -190,8 +209,8 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     fun openGauges() {
         if (opened) { screen = Screen.DAILY; return }
         opened = true
-        drive.restart(); alarm = OilAlarm(); launches = newLaunches(); trip = TripMeter(); fuelWanted = false
-        live = null; calm = null; alert = false; report = null
+        drive.restart(); alarm = OilAlarm(); fuelAlarm = FuelAlarm(engine.lowFuel); launches = newLaunches(); trip = TripMeter(); fuelWanted = false
+        live = null; calm = null; alert = false; fuelAlert = false; report = null
         screen = Screen.DAILY
         if (!simulated) accept(nothing())
     }
@@ -218,7 +237,7 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
                     Adapter.CX -> {
                         val link = CxLink.open(app) { connection = connection.copy(problem = PAIRING) }
                         close = link::close
-                        CarReader(link, clock, { motion.force }, ::wantFuel, engine)
+                        CarReader(link, clock, { motion.force }, ::wantFuel, engine, { wants(Metric.GEAR, Metric.GEAR_MODE) }, { wants(Metric.DRIVE_MODE) })
                     }
                     Adapter.MHD -> {
                         if (!engine.bmwRequests) throw CarProblem("The MHD adapter works only with the N54. Choose CX in Settings")
@@ -271,6 +290,9 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         return fuelWanted
     }
 
+    /** Whether one of [metrics] is on the screen, where the list of gauges shows them all. */
+    private fun wants(vararg metrics: Metric) = (inGauges() || editor.step != null) && editor.shown.gauges.any { it in metrics } || editor.step is EditStep.Pick
+
     /** Before the gauges have been opened the user decides what to do next; after that the app keeps trying. */
     private fun problem(message: String?) {
         connection = connection.copy(problem = message, failed = !opened)
@@ -300,8 +322,10 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
             trail = (old?.trail.orEmpty() + (r.gLateral to r.gForward)).takeLast(30),
             trip = trip.update(r),
             weather = weatherNow(),
+            lowFuel = engine.lowFuel,
         )
         if (calm.let { it == null || r.channels.isEmpty() || r.timeMs - it.now.timeMs >= 100 }) calm = live
+        if (fuelAlarm.update(r.fuelLevel, r.timeMs)) fuelAlert = true
         r[Channel.OIL]?.let { if (alarm.update(it)) alert = true }
     }
 
@@ -311,6 +335,7 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         val oil = live?.now?.get(Channel.OIL) ?: return
         if (oil < OilLimits.COOLED) drive.overheat()
     }
+    fun dismissFuel() { fuelAlert = false }
     fun dismissAlert() { alert = false; drive.coolDown() }
 
     private fun peaksOf(r: Readings) = Peaks(r[Channel.BOOST], r.rpm, hypot(r.gLateral, r.gForward))

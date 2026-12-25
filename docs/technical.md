@@ -29,11 +29,12 @@ flowchart LR
 | `car/BmwReader.kt` | What is asked from the car through the MHD adapter |
 | `car/MotionSensor.kt` | G-force from the device's own sensors |
 | `data/Metric.kt` | All the gauges, with their scales and limits |
+| `data/Grids.kt` | The grid templates: where the gauges are on a page |
 | `data/Dashboards.kt` | The gauges of Daily, Sport and Track, and saving and editing dashboards |
 | `data/Weather.kt`, `WeatherSource.kt` | Reading and fetching the weather |
 | `Music.kt` | Music buttons |
 | `data/Units.kt` | The choice of units. The app always counts in km/h, °C, bar and l/100 km, and converts only what is shown |
-| `data/Trackers.kt` | Oil warning, 0–100 time, peak values and trip |
+| `data/Trackers.kt` | Oil and fuel warnings, 0–100 time, peak values and trip |
 | `GaugeViewModel.kt` | Brings the data together and holds the app's state |
 | `ui/` | Screens and drawn gauges |
 
@@ -52,7 +53,23 @@ The app first asks which readings the car supports, and then requests only those
 
 - **Boost** = manifold pressure − air pressure. If the car does not give the air pressure, 101.3 kPa is used.
 - **Average fuel use** appears after 0.5 km with fuel readings. When it is worked out from air flow, it is a rough estimate.
-- **Car check** also sends three of BMW's own read requests (`300E01`, `301A01`, `303F01`), and only when the car is stopped. The B48 is not sent these.
+- **Car check** also sends three of BMW's own read requests (`300E01`, `301A01`, `303F01`), and only when the car is stopped. The B48 is not sent these, but the three requests below.
+
+### Gear, driving mode and hybrid battery of the G20
+
+These come from other computers in the car, through the OBDLink CX, with BMW's addressing and service 22 (read data).
+
+| Reading | Computer | Request | Answer | When |
+|---|---|---|---|---|
+| Hybrid battery | `07` | `22DDBC` | First two bytes, in tenths of a percent | Every 30 s |
+| Gear | `18` | `22DA2E` | First byte: 0 P, 1 R, 2 N, 3 first gear and so on, `10` eighth. Second byte: 3 in D, 4 in M | Every second, while a gear gauge is shown |
+| Driving mode | `40` | `22E468` | One byte, listed in `DriveMode` | Every 3 s, while its gauge is shown |
+
+- The meaning of the gear answer is from BMW's table for the [8-speed hybrid gearbox](https://github.com/emdzej/ediabasx-docs-sgbd/blob/HEAD/docs/sgbd/GSZFBHY1.md) (`ISTGANG`). It has no value for S. OBDb gives 5 for it, which is shown as automatic.
+- The driving mode is from BMW's table for the [body computer BDC-03](https://github.com/emdzej/ediabasx-docs-sgbd/blob/HEAD/docs/sgbd/BDC_G05.md) (`FES_MODUS`). The number can also be written, with service 2E. The app never does that.
+- **Car check** lists the raw answers of all three.
+- A computer that does not answer three times is asked only every two minutes.
+- Sources: [OBDb](https://github.com/OBDb/BMW-3-Series) (3 Series answers from model years 2021 and 2022 for the battery) and [notes from a 2018 330e](https://github.com/Daniel085/OBD_Battery-diagnostics/blob/main/docs/bmw-330e-sme.md), where the battery reading was compared with BimmerLink.
 
 ## Engines
 

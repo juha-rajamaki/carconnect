@@ -11,7 +11,7 @@ class DashboardTest {
 
     @Test fun startsWithTheOriginalGauges() {
         val e = editor()
-        assertEquals(listOf(RPM, BATTERY, WEATHER, FUEL_LEVEL, MUSIC), e.shown.gauges); assertNull(e.step)
+        assertEquals(listOf(SPEED, BATTERY, MUSIC, FUEL_LEVEL, HYBRID), e.shown.gauges); assertNull(e.step)
         for (p in Page.entries) { assertTrue(p.title, p.accepts(p.gauges)); assertEquals(p.title, Dashboards(p).current.name) }
         assertEquals(3, Page.entries.map { it.key }.toSet().size)
     }
@@ -19,32 +19,70 @@ class DashboardTest {
     @Test fun aGaugeShownTwiceChangesPlaces() {
         val p = Page.DAILY
         val b = p.put(p.gauges, 0, MUSIC)
-        assertEquals(listOf(MUSIC, BATTERY, WEATHER, FUEL_LEVEL, RPM), b)
-        assertEquals(b, p.put(b, 0, MUSIC)); assertEquals(SPEED, p.put(b, 2, SPEED)[2])
+        assertEquals(listOf(MUSIC, BATTERY, SPEED, FUEL_LEVEL, HYBRID), b)
+        assertEquals(b, p.put(b, 0, MUSIC)); assertEquals(RPM, p.put(b, 2, RPM)[2])
     }
 
     @Test fun largeGaugesStayOutOfSmallPlaces() {
-        val t = Page.TRACK
-        assertFalse(t.fits(3, MUSIC)); assertFalse(t.fits(7, G_FORCE)); assertTrue(t.fits(2, MUSIC)); assertTrue(Page.DAILY.fits(4, MUSIC))
-        val changed = t.put(t.gauges, 2, OIL)
-        assertEquals(OIL, changed[2]); assertTrue("$changed", t.accepts(changed)); assertFalse(G_FORCE in changed)
-        for (slot in t.gauges.indices) for (m in Metric.entries) if (t.fits(slot, m)) assertTrue("$slot $m", t.accepts(t.put(t.gauges, slot, m)))
-        assertEquals(t.gauges, Dashboards.load("0\nBOOST,SPEED,OIL,G_FORCE,LAUNCH,RPM,LOAD,COOLANT\tA", t).current.gauges)
+        val t = Page.TRACK; val g = Grid.TRACK
+        val all = listOf(BOOST, SPEED, G_FORCE, LAUNCH, PEAK_BOOST, PEAK_RPM, OIL, COOLANT)
+        assertFalse(g.fits(3, MUSIC)); assertFalse(g.fits(7, G_FORCE)); assertTrue(g.fits(2, MUSIC)); assertTrue(Page.DAILY.grid.fits(4, MUSIC))
+        val changed = t.put(all, 2, OIL, g)
+        assertEquals(OIL, changed[2]); assertTrue("$changed", t.accepts(changed, g)); assertFalse(G_FORCE in changed)
+        for (slot in all.indices) for (m in Metric.entries) if (g.fits(slot, m)) assertTrue("$slot $m", t.accepts(t.put(all, slot, m, g), g))
+        assertEquals("G-force does not fit there", t.gauges, Dashboards.load("0\nBOOST,SPEED,OIL,G_FORCE,LAUNCH,RPM,LOAD,COOLANT\tA", t).current.gauges)
+        assertEquals("saved by an older version", Dashboard("A", all, g), Dashboards.load("0\n${all.joinToString(",") { it.name }}\tA", t).current)
+    }
+
+    @Test fun gridsKeepTheirPlacesInsideAndApart() {
+        for (g in Grid.entries) for (phone in listOf(true, false)) {
+            val cells = g.shown(phone)
+            assertEquals("$g: slots", cells.size, cells.map { it.first }.toSet().size)
+            for ((slot, a) in cells) {
+                assertTrue("$g $a", a.x >= 0 && a.y >= 0 && a.x + a.w <= 12.001f && a.y + a.h <= 12.001f)
+                assertEquals("$g $slot: small on a phone too", g.cells[slot].place, a.place)
+                for ((other, b) in cells) if (other > slot && !(a.place == Place.MAIN && b.place == Place.DIAL && g.title.startsWith("Triple"))) assertTrue(
+                    "$g $slot $other", a.x + a.w <= b.x + 0.001f || b.x + b.w <= a.x + 0.001f || a.y + a.h <= b.y + 0.001f || b.y + b.h <= a.y + 0.001f,
+                )
+            }
+        }
+    }
+
+    @Test fun everyPageTakesEveryGrid() {
+        for (p in Page.entries) for (g in Grid.entries) {
+            val e = DashboardEditor(p, null) { stored = it }
+            e.edit(); e.go(EditStep.Grids); e.use(g)
+            assertTrue("$p $g", p.accepts(e.shown.gauges, g)); assertEquals(EditStep.Gauges, e.step)
+            for (slot in g.cells.indices) for (m in Metric.entries) if (g.fits(slot, m)) assertTrue("$g $slot $m", p.accepts(p.put(e.shown.gauges, slot, m, g), g))
+            e.done()
+            val again = DashboardEditor(p, if (g == p.grid) null else stored) {}
+            assertEquals(g, again.shown.grid); assertEquals(e.shown, again.shown)
+        }
+    }
+
+    @Test fun changingTheGridKeepsTheGauges() {
+        val e = editor()
+        e.edit(); e.put(1, LOAD); e.use(Grid.EIGHT)
+        assertEquals(listOf(SPEED, LOAD, MUSIC, FUEL_LEVEL, HYBRID), e.shown.gauges.take(5))
+        e.use(Grid.CENTRE); assertEquals(listOf(SPEED, LOAD, MUSIC, FUEL_LEVEL, HYBRID), e.shown.gauges)
+        e.go(EditStep.Grids); e.back(); assertEquals(EditStep.Gauges, e.step)
+        e.use(Grid.SIX); e.reset(); assertEquals(Page.DAILY.grid, e.shown.grid); assertEquals(Page.DAILY.gauges, e.shown.gauges)
+        assertEquals("unknown grid", Dashboards(Page.DAILY), Dashboards.load("0\nGONE:OIL,COOLANT,BATTERY,INTAKE,BOOST\tDaily", Page.DAILY))
     }
 
     @Test fun doneSavesAndSurvivesARestart() {
-        editor().run { edit(); put(1, SPEED); assertNull("not before Done", stored); done() }
-        assertEquals(SPEED, editor().shown.gauges[1])
+        editor().run { edit(); put(1, RPM); assertNull("not before Done", stored); done() }
+        assertEquals(RPM, editor().shown.gauges[1])
         editor().run { edit(); reset(); done() }
         assertEquals(Page.DAILY.gauges, editor().shown.gauges)
     }
 
     @Test fun saveAsNewLeavesTheOldOneAlone() {
         editor().run {
-            edit(); put(0, SPEED); go(EditStep.Boards()); go(EditStep.Name(null, "")); type(" Track "); saveName(); done()
+            edit(); put(0, RPM); go(EditStep.Boards()); go(EditStep.Name(null, "")); type(" Track "); saveName(); done()
         }
         val e = editor()
-        assertEquals(listOf("Daily", "Track"), e.saved.all.map { it.name }); assertEquals("Track", e.shown.name); assertEquals(SPEED, e.shown.gauges[0])
+        assertEquals(listOf("Daily", "Track"), e.saved.all.map { it.name }); assertEquals("Track", e.shown.name); assertEquals(RPM, e.shown.gauges[0])
         e.edit(); e.use(0)
         assertEquals(Page.DAILY.gauges, e.shown.gauges); assertNull(e.step); assertEquals(0, editor().saved.used)
     }
@@ -65,8 +103,8 @@ class DashboardTest {
     }
 
     @Test fun unfinishedChangesAreStoredInTheBackground() {
-        val e = editor(); e.edit(); e.put(1, SPEED); e.keepSafe()
-        assertEquals(SPEED, editor().shown.gauges[1])
+        val e = editor(); e.edit(); e.put(1, RPM); e.keepSafe()
+        assertEquals(RPM, editor().shown.gauges[1])
         e.go(EditStep.Name(null, "New")); e.saveName()
         assertEquals("the old one is still untouched", BATTERY, editor().saved.all[0].gauges[1])
         assertEquals("x".repeat(15), Dashboard.cleanName("x".repeat(15) + "\uD83D\uDE97"))
@@ -83,6 +121,8 @@ class DashboardTest {
         for (bad in listOf(null, "", "x", "9\n", "0\nOIL,OIL\t")) assertEquals(bad, Dashboards(Page.DAILY), Dashboards.load(bad, Page.DAILY))
         for (gauges in listOf("OIL,OIL,BOOST,LOAD,RPM", "OIL,GONE,BOOST,LOAD,RPM", ""))
             assertEquals(Dashboards(listOf(Dashboard("A", Page.DAILY.gauges))), Dashboards.load("7\n$gauges\tA", Page.DAILY))
+        val old = Dashboards.load("0\nBOOST,RPM,OIL,INTAKE,PEAK_BOOST\tMine", Page.SPORT).current
+        assertEquals("Sport had another grid then", Dashboard("Mine", listOf(BOOST, RPM, OIL, INTAKE, PEAK_BOOST), Grid.CENTRE), old)
         assertEquals("saved by an older version", listOf(OIL, COOLANT, BATTERY, INTAKE, BOOST), Dashboards.load("0\nOIL,COOLANT,BATTERY,INTAKE,BOOST\tDaily", Page.DAILY).current.gauges)
         val many = Dashboards(listOf(Dashboard("Tab, ä", Page.DAILY.gauges), Dashboard("B", listOf(OIL, SPEED, RPM, OUTSIDE, MUSIC))), 1)
         assertEquals(many, Dashboards.load(many.save(), Page.DAILY))

@@ -1,5 +1,8 @@
 package com.z4gauges.app.ui
 
+import com.z4gauges.app.data.Channel
+import com.z4gauges.app.data.Metric
+import com.z4gauges.app.Live
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,11 +49,13 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.z4gauges.app.Screen
+import com.z4gauges.app.data.OilState
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
@@ -94,15 +100,6 @@ fun DrawScope.gear() {
     val r = size.minDimension / 2
     repeat(8) { i -> rotate(i * 45f) { drawRect(Z4.White, Offset(center.x - r * 0.2f, center.y - r), Size(r * 0.4f, r * 0.5f)) } }
     drawCircle(Z4.White, r * 0.56f, style = Stroke(r * 0.36f))
-}
-
-fun DrawScope.pencil() {
-    val s = size.minDimension
-    rotate(45f) {
-        drawRect(Z4.White, Offset(s * 0.38f, -s * 0.08f), Size(s * 0.24f, s * 0.17f))
-        drawRect(Z4.White, Offset(s * 0.38f, s * 0.14f), Size(s * 0.24f, s * 0.6f))
-        drawPath(Path().apply { moveTo(s * 0.38f, s * 0.79f); lineTo(s * 0.62f, s * 0.79f); lineTo(s * 0.5f, s * 1.06f); close() }, Z4.White)
-    }
 }
 
 private val TABS = listOf(Screen.DAILY to "Daily", Screen.SPORT to "Sport", Screen.TRACK to "Track", Screen.DATA to "Data")
@@ -215,17 +212,22 @@ fun DrawScope.octagon(center: Offset, radius: Float): Path = Path().apply {
     close()
 }
 
-/** Faceted 270 degree gauge in an octagon. Drawn in a 400x400 space and scaled to [side]. [value] and [redFrom] are fractions of the scale. */
+val SMALL_DIAL = 195.dp
+
+/** Faceted 270 degree gauge in an octagon. Drawn in a 400x400 space and scaled to [side]. [value] and [redFrom] are fractions of the scale. [foot] leaves room for a [StatusFoot].
+ * The scale is red up to [lowTo] as well, and [sign] is a small picture in the open end of the dial.
+ * A dial below [SMALL_DIAL] has no room for the numbers of its scale. */
 @Composable
 fun Gauge(
     label: String, text: String, unit: String, value: Float?, scale: List<String>,
     segments: Int, color: Color, side: Dp, textSize: Int, redFrom: Float? = null,
-    second: Pair<String, String>? = null,
+    second: Pair<String, String>? = null, foot: Boolean = false, lowTo: Float? = null, sign: (DrawScope.(Color) -> Unit)? = null,
 ) {
     val fraction = value?.coerceIn(0f, 1f) ?: 0f
     val measurer = rememberTextMeasurer()
     val path = remember { Path() }
     val k = side.value / 400f
+    val small = side < SMALL_DIAL
     Box(Modifier.size(side), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.width / 400f
@@ -238,6 +240,10 @@ fun Gauge(
             drawPath(path, Z4.Track, style = Stroke(28f))
             if (redFrom != null) {
                 facets(path, segments, redFrom, 1f)
+                drawPath(path, Z4.RedZone, style = Stroke(28f))
+            }
+            if (lowTo != null) {
+                facets(path, segments, 0f, lowTo)
                 drawPath(path, Z4.RedZone, style = Stroke(28f))
             }
             if (fraction > 0f) {
@@ -253,22 +259,93 @@ fun Gauge(
                 drawPath(Path().apply { moveTo(382f, 200f); lineTo(342f, 191f); lineTo(342f, 209f); close() }, Z4.White)
             }
         }
-        Canvas(Modifier.fillMaxSize()) {
+        if (!small) Canvas(Modifier.fillMaxSize()) {
             scale.forEachIndexed { i, t ->
                 val at = point(116f, i.toFloat() / (scale.size - 1)) * (size.width / 400f)
                 val layout = measurer.measure(t, labelStyle((21 * k).toInt().coerceAtLeast(16), Z4.White))
                 drawText(layout, topLeft = at - Offset(layout.size.width / 2f, layout.size.height / 2f))
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Label(label, (21 * k).toInt().coerceAtLeast(20))
+        Column(Modifier.offset(y = if (foot) (-6 * k).dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (small) Label(label, 16, Modifier.width(side * 0.58f), align = TextAlign.Center, lines = 2) else Label(label, (21 * k).toInt().coerceAtLeast(20))
             Title(text, textSize)
-            UnitText(unit, (19 * k).toInt().coerceAtLeast(18))
+            if (unit.isNotEmpty()) UnitText(unit, if (small) 14 else (19 * k).toInt().coerceAtLeast(18))
         }
+        if (sign != null) Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = side * if (foot) 0.17f else 0.1f).size(side * 0.11f)) { sign(color) }
         // Another value and its unit, in the open end of the dial.
-        if (second != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = side * 0.075f), Arrangement.spacedBy((7 * k).dp)) {
-            Title(second.first, (50 * k).toInt(), Modifier.alignByBaseline())
+        if (second != null && !small) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = side * if (foot) 0.14f else 0.075f), Arrangement.spacedBy((7 * k).dp)) {
+            Title(second.first, ((if (foot) 42 else 50) * k).toInt(), Modifier.alignByBaseline())
             UnitText(second.second, (19 * k).toInt().coerceAtLeast(16), Modifier.alignByBaseline())
+        }
+    }
+}
+
+/** One dial for the fuel, rising on the left, and the hybrid battery, rising on the right. Both are full at the top. The same 400x400 space as [Gauge]. */
+@Composable
+fun EnergyGauge(live: Live, side: Dp, foot: Boolean) {
+    val fuel = live.now.fuelLevel
+    val charge = live.now[Channel.HYBRID]
+    val fuelColor = levelColor(Metric.FUEL_LEVEL, live)
+    val chargeColor = levelColor(Metric.HYBRID, live)
+    val path = remember { Path() }
+    val k = side.value / 400f
+    Box(Modifier.size(side).energyDescription(live), Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = size.width / 400f
+            drawContext.transform.scale(s, s, Offset.Zero)
+            val frame = octagon(Offset(200f, 200f), 196f)
+            drawPath(frame, Z4.Face)
+            drawPath(frame, Z4.Line, style = Stroke(2f))
+            brackets()
+            fun arc(from: Float, to: Float, color: Color, width: Float = 28f) { facets(path, 20, from, to); drawPath(path, color, style = Stroke(width)) }
+            arc(0f, 0.5f, Z4.Track); arc(0.5f, 1f, Z4.Track)
+            arc(0f, live.lowFuel / 200f, Z4.RedZone)
+            val f = (fuel ?: 0f).coerceIn(0f, 100f) / 200f
+            val c = (charge ?: 0f).coerceIn(0f, 100f) / 200f
+            if (f > 0f) { arc(0f, f, fuelColor.copy(alpha = 0.17f), 48f); arc(0f, f, fuelColor) }
+            if (c > 0f) { arc(1f - c, 1f, chargeColor.copy(alpha = 0.17f), 48f); arc(1f - c, 1f, chargeColor) }
+            for (i in 0..20) (i / 20f).let { drawLine(Z4.Face, point(142f, it), point(174f, it), if (i == 10) 14f else 4f) }
+        }
+        Column(Modifier.offset(y = if (foot) (-14 * k).dp else 0.dp), Arrangement.spacedBy((6 * k).dp), Alignment.CenterHorizontally) {
+            for ((value, color, isFuel) in listOf(Triple(fuel, fuelColor, true), Triple(charge, chargeColor, false))) {
+                Row(horizontalArrangement = Arrangement.spacedBy((12 * k).dp), verticalAlignment = Alignment.CenterVertically) {
+                    Canvas(Modifier.size((50 * k).dp)) { if (isFuel) pump(color) else bolt(color) }
+                    Title(Metric.HYBRID.text(value), (76 * k).toInt(), color = if (color == Z4.Red) Z4.Red else Z4.White)
+                    UnitText("%", (32 * k).toInt().coerceAtLeast(12))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The state of the oil in the foot of a big gauge [side] wide, or [lowFuel] when the oil needs no attention. A [problem] with the connection is told first,
+ * in a taller foot, because there are no values to cover then. Uses the same 400x400 space as [Gauge].
+ */
+@Composable
+fun StatusFoot(oil: Float?, problem: String?, side: Dp, lowFuel: Boolean = false) {
+    val state = if (problem == null) oil?.let { OilState.of(it) } else null
+    val fuel = lowFuel && problem == null && (state == null || state == OilState.READY)
+    val fill = if (fuel) Z4.Red else when (state) { null -> Z4.Grey; OilState.HOT -> Z4.Red; OilState.COLD -> Z4.Cyan; else -> Z4.Yellow }
+    val text = problem ?: if (fuel) "Low fuel" else state?.message?.replace(", ", ",\n") ?: "No oil temperature yet"
+    val top = if (problem == null) 340f else 300f
+    val k = side.value / 400f
+    Box(Modifier.size(side)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = size.width / 400f
+            // The lower edge of the octagon, and half its width there. The sides rise from it at 45 degrees.
+            val low = 381f
+            val half = 75f
+            val wide = minOf(half + low - top, if (problem == null) 200f else 96f)
+            val turn = low - (wide - half)
+            drawPath(Path().apply {
+                moveTo((200 - wide) * s, top * s); lineTo((200 + wide) * s, top * s); lineTo((200 + wide) * s, turn * s)
+                lineTo((200 + half) * s, low * s); lineTo((200 - half) * s, low * s); lineTo((200 - wide) * s, turn * s); close()
+            }, fill)
+        }
+        Box(Modifier.padding(top = (top * k).dp).align(Alignment.TopCenter).size((168 * k).dp, ((381 - top) * k).dp), Alignment.Center) {
+            val size = if (text.length <= 14) 20 else if (text.length <= 40) 17 else 15
+            Title(text, (size * k).toInt(), color = Z4.Ground, align = TextAlign.Center, lines = if (problem == null) 2 else 5)
         }
     }
 }
