@@ -7,14 +7,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import com.z4gauges.app.car.BmwReader
 import com.z4gauges.app.car.CarProblem
 import com.z4gauges.app.car.CarReader
 import com.z4gauges.app.car.CxLink
+import com.z4gauges.app.car.EngineReader
+import com.z4gauges.app.car.MhdLink
 import com.z4gauges.app.car.MotionSensor
 import com.z4gauges.app.data.Car
 import com.z4gauges.app.data.Channel
 import com.z4gauges.app.data.DashboardEditor
 import com.z4gauges.app.data.EditStep
+import com.z4gauges.app.data.Engine
 import com.z4gauges.app.data.FuelUnit
 import com.z4gauges.app.data.LaunchTimer
 import com.z4gauges.app.data.Metric
@@ -32,6 +36,8 @@ import com.z4gauges.app.data.Weather
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.hypot
 
 private const val PAIRING = "Accept the pairing request. If you don't see it, swipe down from the top"
@@ -62,6 +68,12 @@ data class Connection(
     val attempt: Int = 0,
 )
 
+/** The adapters the app can use. */
+enum class Adapter(val title: String, val short: String, val step: String) {
+    CX("OBDLink CX", "CX", "Bluetooth dongle"),
+    MHD("MHD Wi-Fi", "MHD", "MHD adapter"),
+}
+
 class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val drive = SimulatedDrive()
     private val motion = MotionSensor(app)
@@ -71,6 +83,7 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val launch get() = launches.getValue(units.miles)
     private var trip = TripMeter()
     private var checkAsked = false
+    private val running = Mutex()
     private var fuelWanted = false
     private val settings = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -80,14 +93,24 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     private var beforeSettings = Screen.ENGINE
     /** True when the car should be connected. Opening settings from the connection screen keeps the connection. */
     val active get() = (if (screen == Screen.SETTINGS) beforeSettings else screen) != Screen.ENGINE
-    /** The car shown while connecting. Remembered between starts. */
+    /** The Z4 chosen in the settings. Remembered between starts. */
     var car by mutableStateOf(Car.named(settings.getString("car", null)))
         private set
+    /** The engine chosen on the first screen. Saved, because Android may restart the app while it asks for a permission. */
+    var engine by mutableStateOf(Engine.named(settings.getString("engine", null)))
+        private set
+    /** The car shown while connecting. */
+    val shownCar get() = cars.let { if (car in it) car else it.first() }
+    /** The cars to choose from in the settings. */
+    val cars get() = Car.with(engine)
     /** The units on screen. Remembered between starts. */
     var units by mutableStateOf(Units(
         settings.getBoolean("miles", false), settings.getBoolean("fahrenheit", false), settings.getBoolean("psi", false),
         FuelUnit.entries.find { it.name == settings.getString("fuel", null) } ?: FuelUnit.LITRES,
     ))
+        private set
+    /** The adapter in the car. Remembered between starts. */
+    var adapter by mutableStateOf(Adapter.entries.find { it.name == settings.getString("adapter", null) } ?: Adapter.CX)
         private set
     private val editors = Page.entries.associateWith { p ->
         DashboardEditor(p, settings.getString(p.key, null)) { settings.edit().putString(p.key, it).apply() }
@@ -116,7 +139,7 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var checking by mutableStateOf(false)
         private set
-    val sourceName get() = if (simulated) "Simulated drive" else "OBDLink CX"
+    val sourceName get() = if (simulated) "Simulated drive" else adapter.title
 
     fun open(target: Screen) {
         editor.done()
@@ -135,9 +158,24 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         calm = calm?.copy(timer = launch.seconds, timerDone = launch.finished)
     }
 
+    fun choose(choice: Engine) {
+        engine = choice
+        settings.edit().putString("engine", choice.name).apply()
+    }
+
     fun choose(choice: Car) {
+        // The G20 is the only one with its engine, so there is nothing to save. The chosen Z4 stays as it was.
+        if (cars.size == 1) return
         car = choice
         settings.edit().putString("car", choice.name).apply()
+    }
+
+    fun use(choice: Adapter) {
+        if (choice == adapter) return
+        adapter = choice
+        settings.edit().putString("adapter", choice.name).apply()
+        // A connection through the other adapter ends here and starts again.
+        if (active && !simulated) connection = Connection(attempt = connection.attempt + 1)
     }
 
     /** Starts a new connection to the car, or a simulated one. [run] does the work. */
@@ -159,7 +197,8 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /** Stays connected and collects readings until cancelled; call while any screen after the engine choice is visible. */
-    suspend fun run() {
+    suspend fun run() = running.withLock {
+        // A run that was just cancelled may still be closing its connection, so wait for it.
         if (simulated) {
             connection = connection.copy(step = 3, dongle = "Simulated", engine = "Simulated", sensors = Channel.entries.size)
             drive.readings().collect(::accept)
@@ -171,11 +210,23 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private suspend fun stayConnected() {
         while (true) {
-            var link: CxLink? = null
+            var close = {}
             try {
-                connection = connection.copy(step = 0, failed = false, problem = if (opened) connection.problem ?: "Connecting to the dongle" else null)
-                link = CxLink.open(app) { connection = connection.copy(problem = PAIRING) }
-                readCar(link)
+                connection = connection.copy(step = 0, failed = false, problem = if (opened) connection.problem ?: "Connecting to the adapter" else null)
+                val clock = SystemClock::elapsedRealtime
+                readCar(when (adapter) {
+                    Adapter.CX -> {
+                        val link = CxLink.open(app) { connection = connection.copy(problem = PAIRING) }
+                        close = link::close
+                        CarReader(link, clock, { motion.force }, ::wantFuel, engine)
+                    }
+                    Adapter.MHD -> {
+                        if (!engine.bmwRequests) throw CarProblem("The MHD adapter works only with the N54. Choose CX in Settings")
+                        val link = MhdLink.open(app)
+                        close = link::close
+                        BmwReader(link, clock, { motion.force }) { wantFuel() }
+                    }
+                })
             } catch (e: CarProblem) {
                 problem(e.message)
             } catch (_: SecurityException) {
@@ -185,17 +236,16 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
                 currentCoroutineContext().ensureActive()
                 problem("Turn on Bluetooth and try again")
             } finally {
-                link?.close()
+                close()
             }
             if (connection.failed) return
             delay(2_000)
         }
     }
 
-    private suspend fun readCar(link: CxLink) {
-        val reader = CarReader(link, SystemClock::elapsedRealtime, { motion.force }) { wantFuel() }
+    private suspend fun readCar(reader: EngineReader) {
         reader.setUpDongle()
-        connection = connection.copy(step = 1, problem = null)
+        connection = connection.copy(step = 1, dongle = adapter.title, problem = null)
         var tries = 0
         while (!reader.findEngine()) {
             connection = connection.copy(problem = IGNITION)

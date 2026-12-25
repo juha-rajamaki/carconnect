@@ -1,9 +1,14 @@
 package com.z4gauges.app.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,10 +33,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -104,31 +112,56 @@ private fun Tab(screen: Screen, label: String, on: Boolean, size: Int, modifier:
     label, modifier.semantics { selected = on }, size, if (on) Z4.Yellow else Z4.Button, if (on) Z4.Ground else Z4.White,
 ) { open(screen) }
 
-/** The way back to the car picture, in the top left corner of every gauge screen. */
+/** Sign with a blunt point to the left. */
+private object BackShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val (w, h) = size
+        return Outline.Generic(Path().apply {
+            moveTo(0f, h * 0.41f); lineTo(h * 0.41f, 0f); lineTo(w, 0f)
+            lineTo(w, h); lineTo(h * 0.41f, h); lineTo(0f, h * 0.59f); close()
+        })
+    }
+}
+
+/** The way back to the car picture, beside the Daily tab. It lights up when pressed. */
 @Composable
-fun BackArrow(modifier: Modifier, open: (Screen) -> Unit) = Panel(
-    modifier.clip(CutShape(12.dp)).clickable(role = Role.Button) { open(Screen.CONNECT) }.semantics { contentDescription = "Back to the car" }, 12.dp,
-) {
-    Canvas(Modifier.align(Alignment.Center).size(if (LocalCompact.current) 42.dp else 54.dp, if (LocalCompact.current) 29.dp else 37.dp)) {
-        // Every end is cut at 45 degrees, like the corners of the panels.
-        val u = size.width / 64
-        val points = listOf(0 to 22, 22 to 0, 36 to 0, 19.5f to 16.5f, 64 to 16.5f, 53 to 27.5f, 19.5f to 27.5f, 36 to 44, 22 to 44)
-        drawPath(Path().apply {
-            points.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x.toFloat() * u, y.toFloat() * u) else lineTo(x.toFloat() * u, y.toFloat() * u) }
-            close()
-        }, Z4.Yellow)
+private fun BackButton(modifier: Modifier, open: (Screen) -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    val pressed by touch.collectIsPressedAsState()
+    val focused by touch.collectIsFocusedAsState() // with a keyboard
+    val push by animateFloatAsState(if (pressed || focused) 1f else 0f, tween(if (pressed) 60 else 220), label = "back")
+    val arrow = remember { Path() }
+    Canvas(
+        modifier.clip(BackShape).background(Z4.Face)
+            .clickable(touch, null, role = Role.Button) { open(Screen.CONNECT) }.semantics { contentDescription = "Back to the car" },
+    ) {
+        val u = size.height / 68
+        drawRect(Z4.Yellow, alpha = push)
+        // Half of the line falls outside the shape and is clipped away.
+        drawOutline(BackShape.createOutline(size, layoutDirection, this), Z4.Yellow, style = Stroke(6.2f * u))
+        // Two chevrons, 66 units wide together and a little right of the middle because of the point.
+        val left = size.width / 2 - 30 * u - 4 * u * push
+        arrow.rewind()
+        for (x in listOf(left, left + 29 * u)) {
+            val y = size.height / 2
+            arrow.moveTo(x, y); arrow.lineTo(x + 22 * u, y - 22 * u); arrow.lineTo(x + 37 * u, y - 22 * u)
+            arrow.lineTo(x + 15 * u, y); arrow.lineTo(x + 37 * u, y + 22 * u); arrow.lineTo(x + 22 * u, y + 22 * u); arrow.close()
+        }
+        drawPath(arrow, lerp(Z4.Yellow, Z4.Ground, push))
     }
 }
 
 @Composable
 fun BottomTabs(current: Screen, open: (Screen) -> Unit) =
     Row(Modifier.fillMaxWidth().height(68.dp), Arrangement.spacedBy(12.dp)) {
+        BackButton(Modifier.width(140.dp).fillMaxHeight(), open)
         TABS.forEach { (s, l) -> Tab(s, l, s == current, 26, Modifier.weight(1f).fillMaxHeight(), open) }
     }
 
 @Composable
 fun SideTabs(current: Screen, open: (Screen) -> Unit) =
     Column(Modifier.width(96.dp).fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
+        BackButton(Modifier.fillMaxWidth().height(54.dp), open)
         TABS.forEach { (s, l) -> Tab(s, l, s == current, 22, Modifier.weight(1f).fillMaxWidth(), open) }
     }
 

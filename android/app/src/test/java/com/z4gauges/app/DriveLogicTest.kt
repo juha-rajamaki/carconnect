@@ -69,7 +69,16 @@ class DriveLogicTest {
 
     @Test fun blackCarIsTheDefault() {
         assertEquals(Car.BLACK, Car.named(null)); assertEquals(Car.BLACK, Car.named("gone")); assertEquals(Car.RED, Car.named("RED"))
+        assertEquals("not a Z4", Car.BLACK, Car.named("G20"))
     }
 
-    @Test fun onlyN54IsEnabled() = assertEquals(listOf(Engine.N54), Engine.entries.filter { it.enabled })
+    @Test fun eachEngineHasItsOwnCars() {
+        assertEquals(listOf(Car.G20), Car.with(Engine.B48)); assertEquals(listOf(Car.BLACK, Car.RED), Car.with(Engine.N54))
+    }
+
+    @Test fun theChosenEngineIsRemembered() {
+        assertEquals(Engine.N54, Engine.named(null)); assertEquals(Engine.B48, Engine.named("B48")); assertEquals("not ready", Engine.N54, Engine.named("N52"))
+    }
+
+    @Test fun n54AndB48AreEnabled() = assertEquals(listOf(Engine.N54, Engine.B48), Engine.entries.filter { it.enabled })
 }

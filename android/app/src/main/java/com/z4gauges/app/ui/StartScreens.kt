@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.z4gauges.app.Adapter
 import com.z4gauges.app.Connection
 import com.z4gauges.app.data.Car
 import com.z4gauges.app.data.Channel
@@ -57,18 +58,18 @@ import com.z4gauges.app.data.Readings
 // ---------- Engine choice
 
 @Composable
-fun EngineScreen(modifier: Modifier, onSettings: () -> Unit, onConnect: () -> Unit) {
+fun EngineScreen(modifier: Modifier, onSettings: () -> Unit, onConnect: (Engine) -> Unit) {
     val compact = LocalCompact.current
     Column(modifier.padding(if (compact) 12.dp else 24.dp, if (compact) 12.dp else 20.dp), Arrangement.spacedBy(if (compact) 10.dp else 22.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Title("Choose your engine", if (compact) 30 else 52)
             Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 16.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label("BMW Z4 E89, 2009–2016", if (compact) 18 else 26)
+                Label("BMW Z4 E89 and 3 Series G20", if (compact) 18 else 26)
                 GearButton(if (compact) 48.dp else 60.dp, onSettings)
             }
         }
         Row(Modifier.weight(1f), Arrangement.spacedBy(if (compact) 10.dp else 16.dp)) {
-            Engine.entries.forEach { EngineCard(it, Modifier.weight(if (it.enabled) 1.3f else 1f).fillMaxHeight(), onConnect) }
+            Engine.entries.forEach { EngineCard(it, Modifier.weight(if (it.enabled) 1.3f else 1f).fillMaxHeight()) { onConnect(it) } }
         }
     }
 }
@@ -86,7 +87,7 @@ private fun EngineCard(engine: Engine, modifier: Modifier, onConnect: () -> Unit
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 8.dp)) {
             Title(engine.code, if (compact) 60 else 104, color = ink)
-            Title(engine.models, if (compact) 20 else 28, color = ink)
+            Title(engine.models, if (compact) 20 else 28, color = ink, lines = 2)
             Label(engine.kind, if (compact) 20 else 26, color = sub)
         }
         Column {
@@ -94,7 +95,7 @@ private fun EngineCard(engine: Engine, modifier: Modifier, onConnect: () -> Unit
             Spec("Sport", engine.sportGauge, ink, sub)
         }
         CutButton(
-            if (on) "Connect" else "Coming later", Modifier.fillMaxWidth().height(if (compact) 60.dp else 84.dp), if (compact) 22 else 28,
+            if (on) "Connect" else "Coming later", Modifier.fillMaxWidth().height(if (compact) 60.dp else 84.dp).semantics { if (on) contentDescription = "Connect ${engine.code}" }, if (compact) 22 else 28,
             if (on) Z4.Ground else Z4.Track, if (on) Z4.Yellow else Z4.Grey, enabled = on, onClick = onConnect,
         )
     }
@@ -116,7 +117,7 @@ private fun Spec(name: String, value: String, ink: Color, sub: Color) {
 private fun GearButton(side: Dp, onClick: () -> Unit) = IconButton("Settings", Modifier.size(side), side * 0.6f, onClick = onClick) { gear() }
 
 @Composable
-fun SettingsScreen(modifier: Modifier, chosen: Car, choose: (Car) -> Unit, units: Units, use: (Units) -> Unit, onDone: () -> Unit) {
+fun SettingsScreen(modifier: Modifier, cars: List<Car>, chosen: Car, choose: (Car) -> Unit, units: Units, use: (Units) -> Unit, adapter: Adapter, useAdapter: (Adapter) -> Unit, onDone: () -> Unit) {
     val compact = LocalCompact.current
     val gap = if (compact) 10.dp else 16.dp
     Column(modifier.padding(if (compact) 12.dp else 24.dp, if (compact) 12.dp else 20.dp), Arrangement.spacedBy(if (compact) 10.dp else 18.dp)) {
@@ -125,9 +126,9 @@ fun SettingsScreen(modifier: Modifier, chosen: Car, choose: (Car) -> Unit, units
             CutButton("Done", Modifier.size(if (compact) 130.dp else 180.dp, if (compact) 48.dp else 60.dp), if (compact) 20 else 24, Z4.Yellow, Z4.Ground, 12.dp, onClick = onDone)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(gap)) {
-            Label("Choose your car", if (compact) 22 else 32, color = Z4.White)
+            Label(if (cars.size > 1) "Choose your car" else "Your car", if (compact) 22 else 32, color = Z4.White)
             Column(Modifier.selectableGroup(), Arrangement.spacedBy(gap)) {
-            Car.entries.forEach { car ->
+            cars.forEach { car ->
                 val on = car == chosen
                 val shape = CutShape(if (compact) 14.dp else 20.dp)
                 Row(
@@ -147,6 +148,7 @@ fun SettingsScreen(modifier: Modifier, chosen: Car, choose: (Car) -> Unit, units
                 }
             }
             }
+            Choice("Adapter", Adapter.entries.map { it.short }, adapter.ordinal, Modifier.fillMaxWidth()) { useAdapter(Adapter.entries[it]) }
             val choices = listOf<@Composable (Modifier) -> Unit>(
                 { Choice("Speed and distance", listOf("km/h", "mph"), if (units.miles) 1 else 0, it) { i -> use(units.copy(miles = i == 1)) } },
                 { Choice("Temperature", listOf("°C", "°F"), if (units.fahrenheit) 1 else 0, it) { i -> use(units.copy(fahrenheit = i == 1)) } },
@@ -182,21 +184,21 @@ private fun Choice(name: String, options: List<String>, chosen: Int, modifier: M
 }
 
 @Composable
-fun ConnectScreen(modifier: Modifier, car: Car, state: Connection, opened: Boolean, onSettings: () -> Unit, onRetry: () -> Unit, onSimulate: () -> Unit, onOpen: () -> Unit) {
+fun ConnectScreen(modifier: Modifier, engine: Engine, car: Car, adapter: Adapter, state: Connection, opened: Boolean, onSettings: () -> Unit, onRetry: () -> Unit, onSimulate: () -> Unit, onOpen: () -> Unit) {
     val compact = LocalCompact.current
     val connected = state.step >= 3
-    val steps = listOf("Bluetooth dongle" to state.dongle, "N54 engine computer" to state.engine, "Sensors" to "${state.sensors} found")
+    val steps = listOf(adapter.step to state.dongle, "${engine.code} engine computer" to state.engine, "Sensors" to "${state.sensors} found")
     Column(
         modifier.padding(if (compact) 12.dp else 24.dp, if (compact) 10.dp else 20.dp), Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Title(
-                if (connected) "Z4 connected" else state.problem ?: "Connecting to your Z4", if (compact) 26 else if (state.problem != null) 36 else 68,
+                if (connected) "${engine.car} connected" else state.problem ?: "Connecting to your ${engine.car}", if (compact) 26 else if (state.problem != null) 36 else 68,
                 Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, if (connected) Z4.Yellow else if (state.failed) Z4.Red else Z4.White, lines = 2,
             )
             GearButton(if (compact) 48.dp else 72.dp, onSettings)
         }
-        CarPicture(car, "${car.color}, plate ${car.plate}", Modifier.weight(1f).fillMaxWidth())
+        CarPicture(car, Modifier.weight(1f).fillMaxWidth())
         Row(Modifier.fillMaxWidth().height(if (compact) 70.dp else 108.dp), Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
             steps.forEachIndexed { i, (name, result) ->
                 val (text, color) = when {
@@ -229,9 +231,9 @@ fun ConnectScreen(modifier: Modifier, car: Car, state: Connection, opened: Boole
     }
 }
 
-/** The chosen car in front of a yellow slab, so that even the black one stands out from the black screen. */
+/** The car in front of a yellow slab, so that even a black one stands out from the black screen. */
 @Composable
-private fun CarPicture(car: Car, description: String?, modifier: Modifier) = Box(modifier, Alignment.Center) {
+private fun CarPicture(car: Car, modifier: Modifier) = Box(modifier, Alignment.Center) {
     // Keeps its shape in a tall card: the slab follows the car, not the space around it.
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
         val height = minOf(maxHeight, maxWidth * 0.46f)
@@ -260,7 +262,8 @@ private fun CarPicture(car: Car, description: String?, modifier: Modifier) = Box
                 drawCircle(Brush.radialGradient(0f to Color.Black, 0.6f to Color(0xD9000000), 1f to Color.Transparent, center = c, radius = r), r, c)
             }
         }
-        Image(painterResource(car.picture), description, Modifier.fillMaxWidth().height(height))
+        Image(painterResource(car.picture), "${car.color}, plate ${car.plate}", Modifier.fillMaxWidth().height(height))
+        CarLights(car, Modifier.fillMaxWidth().height(height))
     }
 }
 

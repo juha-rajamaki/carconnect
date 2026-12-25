@@ -1,13 +1,15 @@
 # Z4 Gauges
 
-An Android app that turns a tablet or phone into an extra gauge screen for the BMW Z4 E89. It shows readings the car's own instruments do not, such as boost, intake air temperature and battery voltage.
+An Android app that turns a tablet or phone into an extra gauge screen for the BMW Z4 E89 and the 3 Series G20. It shows readings the car's own instruments do not, such as boost, intake air temperature and battery voltage.
 
 ![Daily screen](docs/screenshots/daily.webp)
 
 ## Who it is for
 
-- **BMW Z4 E89 sDrive35i or 35is**, which have the N54 engine. N52 and N20 are listed in the app but do not work yet.
-- An **OBDLink CX** adapter in the car's OBD port. Other adapters do not work.
+- **BMW Z4 E89 sDrive35i or 35is**, which have the N54 engine.
+- **BMW 3 Series G20** with the B48 petrol engine, through standard OBD readings. Not tested on a car yet.
+- N52 and N20 are listed in the app but do not work yet.
+- An **OBDLink CX** (Bluetooth) or, for the N54 only, an **MHD Wi-Fi** adapter in the car's OBD port. Other adapters do not work.
 - A tablet or phone with **Android 10 or newer**, used in landscape.
 
 You can also try the app without a car, using a simulated drive.
@@ -39,7 +41,7 @@ See every screen in the **[user guide](docs/user-guide.md)**.
 
 ## How it works
 
-Car → OBDLink CX → Bluetooth LE → app. The app only sends read requests to the car: it does not change any settings or clear fault codes. Readings from the car stay on the device. The internet is used only for the weather, and only after you turn it on: your position is rounded to about 10 km and sent to Open-Meteo. Read more in the **[technical description](docs/technical.md)**.
+Car → adapter → Bluetooth LE (OBDLink CX) or Wi-Fi (MHD) → app. The app only sends read requests to the car: it does not change any settings or clear fault codes. Readings from the car stay on the device. The internet is used only for the weather, and only after you turn it on: your position is rounded to about 10 km and sent to Open-Meteo. Read more in the **[technical description](docs/technical.md)**.
 
 ## Installing
 
@@ -57,6 +59,7 @@ Then install `app/build/outputs/apk/debug/app-debug.apk` on your tablet or phone
 
 The app has been tested in an emulator and with a virtual OBDLink CX, but **not yet in a real car**.
 
+- The **MHD adapter** support is built from public descriptions of its protocol and tested only against a simulated adapter.
 - It is not confirmed that the N54 gives oil temperature, outside temperature, fuel data and fuel pressures through standard OBD requests. A gauge shows "–" when there is no value.
 - Gearbox oil temperature and cylinder timing spread are not read from the car yet. They only appear in the simulated drive.
 - Temperature limits, such as the 130 °C oil warning, are provisional.

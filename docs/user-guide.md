@@ -5,7 +5,7 @@ The pictures show the simulated drive.
 ## 1. Connect to the car
 
 1. Plug the OBDLink CX into the car's OBD port and turn the ignition on.
-2. Open the app and press **Connect**.
+2. Open the app and press **Connect** under your engine: N54 for the Z4, B48 for the 3 Series G20.
 3. Allow Bluetooth when Android asks. Android 10 and 11 also need the location permission and location turned on, because they cannot find Bluetooth devices without them.
 4. The first time, accept the pairing request **within 5 minutes** of plugging in the adapter. If you do not see the request, swipe down from the top of the screen.
 5. Press **Open gauges**.
@@ -19,7 +19,8 @@ The pictures show the simulated drive.
 
 Press the gear.
 
-- **Choose your car** only changes the picture, not the gauges.
+- **Choose your car** only changes the picture, not the gauges. It offers the cars that have the engine you chose last: two Z4s for the N54, and the G20 for the B48. The headlights of the red Z4 and the G20 switch on when the car page opens.
+- **Adapter** chooses between the OBDLink CX and the MHD Wi-Fi adapter. The B48 works only with the CX. For the MHD, plug it in, switch the ignition on and join its Wi-Fi (the name starts with MHD) in Android's settings. If Android says the network has no internet, choose to stay connected. Close the MHD app first.
 - **Units** sets speed (km/h or mph), temperature (°C or °F), pressure (bar or psi) and fuel use (l/100 km, or miles per US or UK gallon). Trip distance and wind follow the speed. With mph, the acceleration time is 0–60 mph instead of 0–100 km/h.
 
 ![Settings](screenshots/settings.webp)
@@ -31,7 +32,7 @@ For calm driving: engine speed with the driving speed below it, battery, weather
 
 ![Daily](screenshots/daily.webp)
 
-The yellow arrow in the top left corner goes back to the car page.
+The yellow arrow beside the **Daily** button goes back to the car page. On a phone it is above that button.
 
 ### Weather
 
@@ -68,7 +69,7 @@ Press the **pencil → Dashboards**.
 
 ## 4. Sport
 
-For brisk driving: boost, revs, engine oil, intake air and peak boost.
+For brisk driving: boost, revs, engine oil, intake air and peak boost. On a tablet there is no clock or outside temperature here, so the gauges are larger.
 
 ![Sport](screenshots/sport.webp)
 

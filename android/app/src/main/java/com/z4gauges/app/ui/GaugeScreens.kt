@@ -107,7 +107,7 @@ private fun MetricTile(m: Metric, live: Live, modifier: Modifier) {
     val room = (if (compact) 160f else 272f) - 6f - dial.unit.length * unitSize * 0.6f
     Panel(modifier, if (compact) 14.dp else 20.dp) {
         Column(
-            Modifier.fillMaxSize().padding(if (compact) 14.dp else 26.dp, if (compact) 12.dp else 22.dp),
+            Modifier.fillMaxSize().padding(if (compact) 14.dp else 22.dp, if (compact) 12.dp else 22.dp),
             Arrangement.SpaceBetween,
         ) {
             Label(m.title(v, units), if (compact) 20 else 26, color = if (color == Z4.Red) Z4.Red else Z4.Grey)
@@ -213,11 +213,7 @@ fun DashboardScreen(live: Live, screen: Screen, editor: DashboardEditor, source:
     if (LocalCompact.current) {
         PhoneFrame(modifier, screen, open) {
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Box {
-                    Slot(editor, 0, Modifier.size(380.dp), Sign.MIDDLE) { MetricGauge(gauges[0], live, 380.dp, 94) }
-                    // Fits in the empty corner beside the octagon.
-                    if (!editing) BackArrow(Modifier.size(70.dp, 46.dp), open)
-                }
+                Slot(editor, 0, Modifier.size(380.dp), Sign.MIDDLE) { MetricGauge(gauges[0], live, 380.dp, 94) }
                 Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth().height(58.dp), Arrangement.spacedBy(10.dp)) {
                         if (editing) CutButton("Dashboards", Modifier.weight(1f).fillMaxHeight(), 20) { editor.go(EditStep.Boards()) }
@@ -232,28 +228,35 @@ fun DashboardScreen(live: Live, screen: Screen, editor: DashboardEditor, source:
         }
         return
     }
+    // Sport has no top row, so its gauges get that space too. The row is only there while editing.
+    val bare = screen == Screen.SPORT && !editing
+    val dial = if (bare) 580.dp else 540.dp
     Column(modifier.padding(24.dp, 16.dp), Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth().height(56.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        if (!bare) Row(Modifier.fillMaxWidth().height(56.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Row(Modifier.fillMaxHeight(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                BackArrow(Modifier.width(88.dp).fillMaxHeight(), open)
-                if (editing) { Title("Editing", 28, Modifier.padding(start = 14.dp)); Title(editor.shown.name, 28, color = Z4.Yellow) }
+                if (editing) { Title("Editing", 28); Title(editor.shown.name, 28, color = Z4.Yellow) }
+                else UnitText(problem ?: source, 20, color = if (problem == null) Z4.Cyan else Z4.Red)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (editing) 12.dp else 32.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (editing) CutButton("Dashboards", Modifier.width(200.dp).fillMaxHeight(), 24, corner = 12.dp) { editor.go(EditStep.Boards()) }
                 else {
-                    UnitText(problem ?: source, 20, color = if (problem == null) Z4.Cyan else Z4.Red)
                     UnitText("Outside ${Metric.OUTSIDE.text(live.now.outside, units = units)} ${units.name("°C")}", 20)
                     UnitText(clock(), 20, color = Z4.White)
                 }
                 EditButton(editor, Modifier.width(if (editing) 130.dp else 56.dp).fillMaxHeight(), 24)
             }
         }
-        Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
+        Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(if (bare) 10.dp else 20.dp)) {
             TileColumn(live, editor, 1, 3, Modifier.weight(1f))
-            Column(Modifier.width(540.dp).fillMaxHeight(), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
-                Slot(editor, 0, Modifier.size(540.dp), Sign.MIDDLE) { MetricGauge(gauges[0], live, 540.dp, 132) }
+            Column(Modifier.width(dial).fillMaxHeight(), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
+                Box {
+                    Slot(editor, 0, Modifier.size(dial), Sign.MIDDLE) { MetricGauge(gauges[0], live, dial, if (bare) 142 else 132) }
+                    // Fits in the empty corner beside the octagon.
+                    if (bare) EditButton(editor, Modifier.align(Alignment.TopEnd).size(64.dp), 24)
+                }
                 if (editing) Box(Modifier.fillMaxWidth().height(64.dp), Alignment.Center) { Title("Tap a gauge to change it", 28, color = Z4.Cyan) }
-                else StatusBar(oil, problem, 32, Modifier.fillMaxWidth().height(64.dp))
+                // Without the top row, a lost connection has to be told here before the state of the oil.
+                else StatusBar(if (bare && problem != null) null else oil, problem, if (bare) 38 else 32, Modifier.fillMaxWidth().height(if (bare) 84.dp else 64.dp))
             }
             TileColumn(live, editor, 2, 4, Modifier.weight(1f))
         }
@@ -294,7 +297,6 @@ fun TrackScreen(live: Live, editor: DashboardEditor, modifier: Modifier, reset: 
         PhoneFrame(modifier, Screen.TRACK, open) {
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth().height(66.dp), Arrangement.spacedBy(10.dp)) {
-                    BackArrow(Modifier.width(80.dp).fillMaxHeight(), open)
                     if (editing) CutButton("Dashboards", Modifier.weight(1f).fillMaxHeight(), 20) { editor.go(EditStep.Boards()) }
                     else Panel(Modifier.weight(1f).fillMaxHeight(), 14.dp) {
                         SlantBar(rpm / 8000f, revColor, Modifier.fillMaxSize().padding(14.dp, 9.dp), 17.dp, 4.dp, 0.875f)
@@ -318,17 +320,14 @@ fun TrackScreen(live: Live, editor: DashboardEditor, modifier: Modifier, reset: 
     }
     Column(modifier.padding(24.dp, 20.dp), Arrangement.spacedBy(14.dp)) {
         if (editing) Row(Modifier.fillMaxWidth().height(114.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            BackArrow(Modifier.width(88.dp).fillMaxHeight(), open)
-            Column(Modifier.weight(1f).padding(start = 12.dp), Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Title("Editing", 32); Title(editor.shown.name, 32, color = Z4.Yellow) }
                 Label("Tap a gauge to change it", 26, color = Z4.Cyan)
             }
             CutButton("Dashboards", Modifier.size(200.dp, 64.dp), 24, corner = 12.dp) { editor.go(EditStep.Boards()) }
             EditButton(editor, Modifier.size(130.dp, 64.dp), 24)
         }
-        else Row(Modifier.fillMaxWidth().height(114.dp), Arrangement.spacedBy(12.dp)) {
-            BackArrow(Modifier.width(88.dp).fillMaxHeight(), open)
-            Panel(Modifier.weight(1f).fillMaxHeight()) {
+        else Panel(Modifier.fillMaxWidth().height(114.dp)) {
             Row(Modifier.fillMaxSize().padding(24.dp, 10.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                     SlantBar(rpm / 8000f, revColor, Modifier.fillMaxWidth().height(60.dp), 21.dp, 5.dp, 0.875f)
@@ -339,7 +338,6 @@ fun TrackScreen(live: Live, editor: DashboardEditor, modifier: Modifier, reset: 
                     Label("rpm", 20)
                 }
                 EditButton(editor, Modifier.size(64.dp), 24)
-            }
             }
         }
         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -404,10 +402,7 @@ fun DataScreen(live: Live, modifier: Modifier, action: String, onAction: () -> U
     if (LocalCompact.current) {
         PhoneFrame(modifier, Screen.DATA, open) {
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BackArrow(Modifier.size(80.dp, 48.dp), open)
-                    Title("All readings", 24, color = Z4.Yellow)
-                }
+                Title("All readings", 24, color = Z4.Yellow)
                 Table(live, Modifier.weight(1f).fillMaxWidth(), false, 46.dp, 21, action, onAction)
             }
         }
@@ -415,10 +410,7 @@ fun DataScreen(live: Live, modifier: Modifier, action: String, onAction: () -> U
     }
     Column(modifier.padding(24.dp, 20.dp), Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Row(Modifier.fillMaxHeight(), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
-                BackArrow(Modifier.width(88.dp).fillMaxHeight(), open)
-                Title("All readings", 32, color = Z4.Yellow)
-            }
+            Title("All readings", 32, color = Z4.Yellow)
             CutButton(action, Modifier.width(190.dp).fillMaxHeight(), 22, corner = 12.dp, onClick = onAction)
         }
         Table(live, Modifier.weight(1f).fillMaxWidth(), true, 46.dp, 24)

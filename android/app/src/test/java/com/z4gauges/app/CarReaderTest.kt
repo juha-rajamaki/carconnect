@@ -2,6 +2,7 @@ package com.z4gauges.app
 
 import com.z4gauges.app.car.*
 import com.z4gauges.app.data.Channel
+import com.z4gauges.app.data.Engine
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -62,6 +63,18 @@ class CarReaderTest {
         assertEquals(8f, r[Channel.TIMING]!!, 0f); assertEquals(14.2f, r[Channel.BATTERY]!!, 0.001f)
         assertNull("oil must not be made up", r[Channel.OIL])
         assertTrue(car.sent.contains("010D0C0B11040E"))
+    }
+
+    @Test fun theB48IsOnlySentStandardRequests() = runBlocking {
+        val car = FakeCar(oil = true)
+        val reader = CarReader(car, { time += 100; time }, engine = Engine.B48)
+        reader.setUpDongle(); assertTrue(reader.findEngine())
+        val r = reader.read()
+        assertEquals(1726f, r.rpm!!, 0.01f); assertEquals(1.0f, r[Channel.BOOST]!!, 0.001f); assertEquals(100f, r[Channel.OIL]!!, 0f)
+        val report = reader.check()
+        assertTrue(report, report.startsWith("Z4 gauges car check, B48") && "0140" in report)
+        val allowed = SETTINGS - setOf("ATH1", "ATSH6F1", "ATCEA12", "ATCRA612", "ATFCSH6F1", "ATFCSD12300000", "ATFCSM1") + "STI"
+        assertEquals(emptyList<String>(), car.sent.filter { it !in allowed && !it.startsWith("01") })
     }
 
     @Test fun readsOilWhenTheCarHasIt() = runBlocking {

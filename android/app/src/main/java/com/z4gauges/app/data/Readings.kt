@@ -53,8 +53,18 @@ data class Readings(
     operator fun get(channel: Channel): Float? = channels[channel]
 }
 
-enum class Engine(val code: String, val models: String, val kind: String, val sportGauge: String, val enabled: Boolean) {
+/** [car] is what the connection screen calls the car. */
+enum class Engine(val code: String, val models: String, val kind: String, val sportGauge: String, val enabled: Boolean, val car: String = "Z4") {
     N54("N54", "sDrive35i, 35is", "3.0 six, twin turbo", "Boost", true),
+    B48("B48", "3 Series G20", "2.0 four, turbo", "Boost", true, "G20"),
     N52("N52", "sDrive23i, 30i", "2.5 and 3.0 six", "G-force", false),
-    N20("N20", "sDrive18i, 20i, 28i", "2.0 four, turbo", "Boost", false),
+    N20("N20", "sDrive18i, 20i, 28i", "2.0 four, turbo", "Boost", false);
+
+    /** BMW's own requests in this app are those of the N54's engine computer, so no other engine is sent them. */
+    val bmwRequests get() = this == N54
+
+    companion object {
+        /** The engine saved under [name], or the N54 when nothing usable is saved. */
+        fun named(name: String?) = entries.firstOrNull { it.name == name && it.enabled } ?: N54
+    }
 }

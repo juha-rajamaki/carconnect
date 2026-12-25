@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +50,7 @@ import com.z4gauges.app.ui.DashboardScreen
 import com.z4gauges.app.ui.DataScreen
 import com.z4gauges.app.ui.EngineScreen
 import com.z4gauges.app.ui.Extras
+import com.z4gauges.app.ui.IntroScreen
 import com.z4gauges.app.ui.LocalCompact
 import com.z4gauges.app.ui.LocalExtras
 import com.z4gauges.app.ui.LocalUnits
@@ -60,11 +62,21 @@ import com.z4gauges.app.ui.TrackScreen
 import com.z4gauges.app.ui.carbon
 
 class MainActivity : ComponentActivity() {
+    private var splashGone by mutableStateOf(Build.VERSION.SDK_INT < 31)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        setContent { GaugeApp() }
+        // Taken away at once instead of faded: the intro starts from the very same picture.
+        if (Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { it.remove(); splashGone = true }
+        if (savedInstanceState != null) splashGone = true // a rebuilt screen has no system start screen
+        setContent {
+            // Saved, so the intro does not play again when Android brings the app back from the background.
+            var intro by rememberSaveable { mutableStateOf(true) }
+            GaugeApp()
+            if (intro) IntroScreen({ splashGone }) { intro = false }
+        }
     }
 
     /** Hides the system bars again after the notification shade or another app was shown. */
@@ -125,7 +137,7 @@ private fun Screens(vm: GaugeViewModel) {
     // Without the permission the connection screen explains what is missing.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.connect(simulate = false) }
     val connectCar = {
-        if (BLUETOOTH.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) vm.connect(simulate = false)
+        if (vm.adapter == Adapter.MHD || BLUETOOTH.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) vm.connect(simulate = false)
         else permission.launch(BLUETOOTH)
     }
     BackHandler(vm.alert || vm.report != null || vm.screen != Screen.ENGINE) {
@@ -144,11 +156,11 @@ private fun Screens(vm: GaugeViewModel) {
     val step = vm.editor.step
     val safe = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)
     CompositionLocalProvider(LocalExtras provides extras, LocalUnits provides vm.units) { when {
-        vm.screen == Screen.ENGINE -> EngineScreen(safe, onSettings = vm::openSettings, onConnect = connectCar)
+        vm.screen == Screen.ENGINE -> EngineScreen(safe, onSettings = vm::openSettings, onConnect = { vm.choose(it); connectCar() })
         // The oil alert and the car check report come before settings and the connection screen.
-        vm.screen == Screen.SETTINGS && !vm.alert && report == null -> SettingsScreen(safe, vm.car, vm::choose, vm.units, vm::use, vm::closeSettings)
+        vm.screen == Screen.SETTINGS && !vm.alert && report == null -> SettingsScreen(safe, vm.cars, vm.shownCar, vm::choose, vm.units, vm::use, vm.adapter, vm::use, vm::closeSettings)
         vm.screen == Screen.CONNECT && !vm.alert && report == null -> ConnectScreen(
-            safe, vm.car, vm.connection, vm.opened, onSettings = vm::openSettings, onRetry = { if (vm.simulated) vm.connect(simulate = true) else connectCar() },
+            safe, vm.engine, vm.shownCar, vm.adapter, vm.connection, vm.opened, onSettings = vm::openSettings, onRetry = { if (vm.simulated) vm.connect(simulate = true) else connectCar() },
             onSimulate = { vm.connect(simulate = true) }, onOpen = vm::openGauges,
         )
         live == null -> Unit

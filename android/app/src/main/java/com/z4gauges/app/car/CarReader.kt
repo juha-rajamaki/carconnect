@@ -1,11 +1,23 @@
 package com.z4gauges.app.car
 
 import com.z4gauges.app.data.Channel
+import com.z4gauges.app.data.Engine
 import com.z4gauges.app.data.Readings
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+/** Reads the engine computer, whichever adapter is used. */
+interface EngineReader {
+    /** False while the engine computer does not answer, for example when the ignition is off. */
+    val answering: Boolean
+    val sensorCount: Int
+    suspend fun setUpDongle()
+    suspend fun findEngine(): Boolean
+    suspend fun read(): Readings
+    suspend fun check(): String
+}
 
 /**
  * Talks to the engine computer through the dongle. It only ever sends the fixed read requests in
@@ -17,7 +29,8 @@ class CarReader(
     private val motion: () -> Pair<Float, Float> = { 0f to 0f },
     /** Fuel use needs an extra request, so it is asked only when it is shown. */
     private val wantFuel: () -> Boolean = { false },
-) {
+    private val engine: Engine = Engine.N54,
+) : EngineReader {
     private var supported = emptySet<Int>()
     private var header = "7E0"
     private var grouped = true
@@ -28,20 +41,19 @@ class CarReader(
     private var voltsAt = -60_000L
     private var fuelAt = -60_000L
 
-    /** False while the engine computer does not answer, for example when the ignition is off. */
-    val answering get() = silent < SILENT_LIMIT
-    val sensorCount get() = Pid.entries.count { it.code in supported && it != Pid.AIR_PRESSURE }
+    override val answering get() = silent < SILENT_LIMIT
+    override val sensorCount get() = Pid.entries.count { it.code in supported && it != Pid.AIR_PRESSURE }
 
     /** Resets the dongle and sets it up for short answers. */
-    suspend fun setUpDongle() {
+    override suspend fun setUpDongle() {
         link.command("ATWS")
         for (c in listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATAT1")) link.command(c)
         volts = Obd.volts(link.command("ATRV"))
     }
 
     /** Finds the engine computer and asks which readings it has. */
-    suspend fun findEngine(): Boolean {
-        // E89 uses 11-bit CAN at 500 kbit/s. Some cars answer only the shared address 7DF.
+    override suspend fun findEngine(): Boolean {
+        // These cars use 11-bit CAN at 500 kbit/s. Some cars answer only the shared address 7DF.
         for (h in listOf("7E0", "7DF")) {
             for (c in listOf("ATSP6", "ATSH$h", "ATCRA7E8")) link.command(c)
             val first = Obd.supported(link.command("0100", 10_000), 0) ?: continue
@@ -58,7 +70,7 @@ class CarReader(
     }
 
     /** One round of requests. Values the car stops answering disappear instead of standing still. */
-    suspend fun read(): Readings {
+    override suspend fun read(): Readings {
         val fast = ask(FAST)
         silent = if (fast.isEmpty()) silent + 1 else 0
         if (!answering) values.clear()
@@ -104,13 +116,13 @@ class CarReader(
     }
 
     /**
-     * Collects the raw answers needed to add the BMW-only readings. The three BMW requests ask the engine
-     * computer to report a current state (service 30, option 01); they do not operate anything.
+     * Collects the raw answers needed to add the BMW-only readings. The three BMW requests, for the N54 only, ask
+     * the engine computer to report a current state (service 30, option 01); they do not operate anything.
      * The report leaves out the chassis number.
      */
-    suspend fun check(): String {
+    override suspend fun check(): String {
         if (values[Pid.SPEED] != 0f) return "Stop the car with the ignition on, then run the check again."
-        val out = StringBuilder("Z4 gauges car check\n")
+        val out = StringBuilder("Z4 gauges car check, ${engine.code}\n")
         suspend fun log(name: String, command: String) {
             val reply = link.command(command).split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" | ")
             out.append("$name  $command  ->  ${reply.take(300)}\n")
@@ -118,6 +130,7 @@ class CarReader(
         log("Dongle", "STI"); log("Protocol", "ATDP"); log("Battery", "ATRV")
         out.append("Now: ${snapshot().channels.entries.joinToString { "${it.key.label} ${it.key.format(it.value)}" }}\n")
         for (base in listOf(0x00, 0x20, 0x40)) log("Supported", "01%02X".format(base))
+        if (!engine.bmwRequests) return out.toString()
         try {
             for (c in listOf("ATH1", "ATSH6F1", "ATCEA12", "ATCRA612", "ATFCSH6F1", "ATFCSD12300000", "ATFCSM1")) link.command(c)
             log("Oil sensor", "300E01"); log("High fuel pressure", "301A01"); log("Low fuel pressure", "303F01")
@@ -142,7 +155,7 @@ class CarReader(
         private const val SILENT_LIMIT = 3
         private const val SEA_LEVEL = 101.3f
         /** From grams of air per second, with 14.7 g of air for each gram of petrol and 745 g of petrol in a litre. */
-        private const val LITRES_PER_HOUR = 3600f / (14.7f * 745f)
+        const val LITRES_PER_HOUR = 3600f / (14.7f * 745f)
         /** The first one the car has is used. */
         private val FUEL = listOf(Pid.FUEL_RATE, Pid.AIR_FLOW)
         private val FAST = listOf(Pid.SPEED, Pid.RPM, Pid.MANIFOLD, Pid.THROTTLE, Pid.LOAD, Pid.TIMING)

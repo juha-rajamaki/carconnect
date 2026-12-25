@@ -1,6 +1,6 @@
 package com.z4gauges.app.data
 
-/** Placeholder limits in °C. Confirm them for the N54 before relying on them. */
+/** Placeholder limits in °C. Confirm them for each engine before relying on them. */
 object OilLimits {
     const val COLD = 60f
     const val WARM = 80f
