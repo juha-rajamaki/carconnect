@@ -50,7 +50,7 @@ enum class Theme(val title: String, val main: Color, val second: Color, val ligh
     GREEN("Green", Color(0xFF4BE66A), Color(0xFF6FC8FF), Color(0xFF1B3A24), Color(0xFF07130B), Backdrop.HONEYCOMB, Color(0xFF4BE66A)),
     BLUE("Blue", Color(0xFF4DA3FF), Color(0xFFD6F1FF), Color(0xFF16294A), Color(0xFF080E1A), Backdrop.WEAVE, Color(0xFF4DA3FF)),
     PURPLE("Purple", Color(0xFFBE86FF), Color(0xFF6FE3FF), Color(0xFF2B1D42), Color(0xFF100A1A), Backdrop.HONEYCOMB, Color(0xFFBE86FF)),
-    MONO("Black and white", Color(0xFFF4F4F4), Color(0xFF9A9A9E), Color(0xFF242424), Color(0xFF050505), Backdrop.CHEQUERED),
+    MONO("Black and white", Color(0xFFF4F4F4), Color(0xFF7CC8F0), Color(0xFF242424), Color(0xFF050505), Backdrop.CHEQUERED),
     FORGED("Forged carbon", Color(0xFFE0B568), Color(0xFF9AD4E6), Color(0xFF38383C), Color(0xFF0D0D0F), Backdrop.FORGED),
     RAINBOW("Rainbow", Color(0xFFFF7AC8), Color(0xFF5CE1FF), Color(0xFF232329), Color(0xFF0B0B0F), Backdrop.WEAVE, rainbow = true);
 
@@ -106,10 +106,12 @@ private const val ROUND = 40_000L
 fun PageBackdrop() {
     var turn by remember { mutableFloatStateOf(0f) }
     if (Z4.theme.rainbow) LaunchedEffect(Unit) {
-        if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        val motion = coroutineContext[MotionDurationScale]
         while (true) {
             // Frames stop while the app is in the background.
-            turn = withFrameMillis { (it % ROUND) / ROUND.toFloat() }
+            val now = withFrameMillis { (it % ROUND) / ROUND.toFloat() }
+            // Checked every time, because the setting can change while the app is open.
+            if (motion?.scaleFactor != 0f) turn = now
             delay(100)
         }
     }

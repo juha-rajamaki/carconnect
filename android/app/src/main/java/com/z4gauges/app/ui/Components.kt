@@ -1,8 +1,8 @@
 package com.z4gauges.app.ui
 
-import com.z4gauges.app.data.Channel
-import com.z4gauges.app.data.Metric
-import com.z4gauges.app.Live
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -26,17 +26,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -54,7 +61,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.z4gauges.app.Live
 import com.z4gauges.app.Screen
+import com.z4gauges.app.data.Channel
+import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.OilState
 import kotlin.math.cos
 import kotlin.math.floor
@@ -104,10 +114,52 @@ fun DrawScope.gear() {
 
 private val TABS = listOf(Screen.DAILY to "Daily", Screen.SPORT to "Sport", Screen.TRACK to "Track", Screen.DATA to "Data")
 
+/** The last press of a page button. Kept outside the pages, because the press often opens another page with its own buttons. */
+private class Press(val screen: Screen) {
+    private val at = SystemClock.uptimeMillis()
+    /** True only just after the press, so that a border cut short by leaving the page is not drawn when the user comes back. */
+    val fresh get() = SystemClock.uptimeMillis() - at < 400
+}
+private var press by mutableStateOf<Press?>(null)
+
 @Composable
-private fun Tab(screen: Screen, label: String, on: Boolean, size: Int, modifier: Modifier, open: (Screen) -> Unit) = CutButton(
-    label, modifier.semantics { selected = on }, size, if (on) Z4.Main else Z4.Button, if (on) Z4.Ground else Z4.White,
-) { open(screen) }
+private fun Tab(screen: Screen, label: String, on: Boolean, size: Int, modifier: Modifier, open: (Screen) -> Unit) {
+    val drawn = remember { Animatable(0f) }
+    val fade = remember { Animatable(0f) }
+    val mine = press?.takeIf { it.screen == screen }
+    LaunchedEffect(mine) {
+        fade.snapTo(0f); drawn.snapTo(0f)
+        if (mine?.fresh != true) return@LaunchedEffect
+        fade.snapTo(1f)
+        drawn.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        fade.animateTo(0f, tween(420, 160))
+        if (press === mine) press = null
+    }
+    CutButton(
+        label, modifier.drawnBorder(TabShape, { drawn.value }, { fade.value }).semantics { selected = on }, size, if (on) Z4.Main else Z4.Button, if (on) Z4.Ground else Z4.White, TabShape.corner,
+    ) { press = Press(screen); open(screen) }
+}
+private val TabShape = CutShape(16.dp)
+
+/** A border around [shape] that is drawn from its start as far as [share], on top of the content. */
+private fun Modifier.drawnBorder(shape: Shape, share: () -> Float, alpha: () -> Float) = drawWithCache {
+    val around = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+    val measure = PathMeasure().apply { setPath(around, true) }
+    val part = Path()
+    val wide = Stroke(9.dp.toPx(), join = StrokeJoin.Round)
+    val line = Stroke(3.5.dp.toPx(), join = StrokeJoin.Miter)
+    onDrawWithContent {
+        drawContent()
+        if (alpha() <= 0f || share() <= 0f) return@onDrawWithContent
+        // White where the other colour would not stand out from the button.
+        val color = if (Z4.theme.rainbow) Z4.White else Z4.Second
+        val whole = share() >= 1f
+        if (!whole) { part.rewind(); measure.getSegment(0f, measure.length * share(), part) }
+        val path = if (whole) around else part
+        drawPath(path, color, 0.3f * alpha(), wide)
+        drawPath(path, color, alpha(), line)
+    }
+}
 
 /** Sign with a blunt point to the left. */
 private object BackShape : Shape {

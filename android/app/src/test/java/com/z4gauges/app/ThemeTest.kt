@@ -21,6 +21,7 @@ class ThemeTest {
             for (c in listOf(t.main, t.second)) { assertTrue("$t dark text", contrast(c, Z4.Ground) > 6f); assertTrue("$t on a gauge", contrast(c, t.face) > 6f) }
             for (c in listOf(t.light, t.dark, t.face, t.button)) { assertTrue("$t text", contrast(Z4.White, c) > 7f); assertTrue("$t labels", contrast(Z4.Grey, c) > 4.5f) }
             assertTrue("$t main and cold", distance(t.main, t.second) > 0.6f)
+            assertTrue("$t cold and no data", distance(t.second, Z4.Grey) > 0.35f)
             for (c in listOf(t.main, t.second)) assertTrue("$t looks like a warning", distance(c, Z4.Red) > 0.5f)
         }
     }
