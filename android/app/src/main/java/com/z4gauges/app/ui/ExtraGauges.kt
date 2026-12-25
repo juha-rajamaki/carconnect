@@ -1,7 +1,6 @@
 package com.z4gauges.app.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.z4gauges.app.Music
@@ -35,7 +33,7 @@ import com.z4gauges.app.data.Units
 import com.z4gauges.app.data.Weather
 
 /** What the gauges that do not come from the car need. [weatherNote] tells why there is no weather. */
-class Extras(val music: Music, private val weather: WeatherSource, val onWeather: () -> Unit, val onSong: () -> Unit) {
+class Extras(val music: Music, private val weather: WeatherSource, val onWeather: () -> Unit) {
     val weatherNote get() = weather.note
 }
 
@@ -105,29 +103,19 @@ private fun DrawScope.sky(sky: Sky, night: Boolean) {
     }
 }
 
-/** The playing song with buttons for previous, play or pause, and next. */
+/** Buttons for previous, play or pause, and next. The app does not know what is playing. */
 @Composable
 fun MusicControls(modifier: Modifier) {
     val compact = LocalCompact.current
-    val extras = LocalExtras.current
-    val music = extras.music
+    val music = LocalExtras.current.music
     val on = LocalLive.current
     Column(modifier, Arrangement.SpaceBetween) {
-        val tap = if (on && !music.allowed) Modifier.clickable(role = Role.Button, onClick = extras.onSong) else Modifier
-        Column(Modifier.fillMaxWidth().then(tap), Arrangement.spacedBy(6.dp)) {
-            if (!compact) Label("Music", 26)
-            if (music.allowed) {
-                Title(music.song ?: "Nothing playing", if (compact) 18 else 28)
-                music.artist?.let { Label(it, if (compact) 17 else 24) }
-            } else Title("Show song name", if (compact) 17 else 26, color = Z4.Cyan)
-        }
+        Label("Music", if (compact) 20 else 26)
         Row(Modifier.fillMaxWidth().height(if (compact) 60.dp else 92.dp), Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
             val button = Modifier.weight(1f).fillMaxHeight()
             val icon = if (compact) 24.dp else 38.dp
             IconButton("Previous song", button, icon, enabled = on, onClick = music::previous) { skip(-1f) }
-            IconButton(if (music.playing) "Pause" else if (music.allowed) "Play" else "Play or pause", button, icon, Z4.Yellow, on, music::playOrPause) {
-                if (music.playing) pause() else if (music.allowed) play() else playPause()
-            }
+            IconButton("Play or pause", button, icon, Z4.Yellow, on, music::playOrPause) { playPause() }
             IconButton("Next song", button, icon, enabled = on, onClick = music::next) { skip(1f) }
         }
     }
@@ -148,9 +136,7 @@ private fun DrawScope.triangle(color: Color, x: Float, width: Float) = drawPath(
 
 private fun DrawScope.bar(color: Color, x: Float, width: Float) = drawRect(color, Offset(x, size.height * 0.12f), Size(width, size.height * 0.76f))
 
-private fun DrawScope.play() = triangle(Z4.Ground, size.width * 0.2f, size.width * 0.7f)
-private fun DrawScope.pause() { bar(Z4.Ground, size.width * 0.2f, size.width * 0.22f); bar(Z4.Ground, size.width * 0.58f, size.width * 0.22f) }
-/** For when it is not known whether music plays. */
+/** Both signs, because it is not known whether music plays. */
 private fun DrawScope.playPause() {
     triangle(Z4.Ground, 0f, size.width * 0.5f); bar(Z4.Ground, size.width * 0.6f, size.width * 0.14f); bar(Z4.Ground, size.width * 0.84f, size.width * 0.14f)
 }

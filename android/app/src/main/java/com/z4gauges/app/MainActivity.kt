@@ -119,8 +119,7 @@ private fun Screens(vm: GaugeViewModel) {
     LaunchedEffect(active, vm.connection.attempt, owner) {
         if (active) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.run() }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.music.start() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.editor.keepSafe(); vm.music.stop() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.editor.keepSafe() }
     var weatherTry by remember { mutableIntStateOf(0) }
     var refused by remember { mutableStateOf(false) }
     LaunchedEffect(vm.weatherShown, weatherTry, owner) {
@@ -133,7 +132,7 @@ private fun Screens(vm: GaugeViewModel) {
         if (vm.weather.allowed) weatherTry++
         else if (refused) openSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
         else location.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-    }, onSong = { openSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }) }
+    }) }
     // Without the permission the connection screen explains what is missing.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.connect(simulate = false) }
     val connectCar = {

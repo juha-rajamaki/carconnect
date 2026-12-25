@@ -31,7 +31,7 @@ flowchart LR
 | `data/Metric.kt` | All the gauges, with their scales and limits |
 | `data/Dashboards.kt` | The gauges of Daily, Sport and Track, and saving and editing dashboards |
 | `data/Weather.kt`, `WeatherSource.kt` | Reading and fetching the weather |
-| `Music.kt` | Music buttons and the song's name |
+| `Music.kt` | Music buttons |
 | `data/Units.kt` | The choice of units. The app always counts in km/h, °C, bar and l/100 km, and converts only what is shown |
 | `data/Trackers.kt` | Oil warning, 0–100 time, peak values and trip |
 | `GaugeViewModel.kt` | Brings the data together and holds the app's state |
@@ -88,7 +88,7 @@ Fetched from [Open-Meteo](https://open-meteo.com/en/docs) without an account, ev
 
 ## Music
 
-The buttons use Android's media sessions, or act like headset buttons when the app has no access to them. Android gives the song's name only to apps with notification access, so `SongAccess` is an empty notification listener. On Android 12 and newer the manifest turns off all notification types; on Android 10 and 11 the listener disconnects as soon as it is connected.
+The buttons act like the buttons on a headset and need no permission. The song's name is not shown: Android gives it only to apps with notification access, and Google Play Protect blocks installing an app file that asks for it.
 
 ## Screen sizes
 

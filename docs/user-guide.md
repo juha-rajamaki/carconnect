@@ -42,10 +42,6 @@ Tap the weather gauge and allow the approximate location. The device needs an in
 
 The buttons control Spotify or any other player on the same device, and need no permission. Start the music once in the player first.
 
-To see the song's name, press **Show song name** and allow Z4 Gauges in the list that opens. Android calls this access to notifications. The app does not read your notifications, only what the player tells about the song.
-
-If Android 13 or newer says the setting is restricted, open the device's **Settings → Apps → Z4 gauges**, choose **Allow restricted settings** from the menu in the corner, and try again.
-
 ### Change the gauges
 
 This works the same way on Daily, Sport and Track. Each has its own gauges and dashboards.
