@@ -347,6 +347,16 @@ private fun PlacedGauge(live: Live, editor: DashboardEditor, slot: Int, m: Metri
     val place = cell.drawnFor(m)
     val compact = LocalCompact.current
     val all = Modifier.size(width, height)
+    // The car stands on the page itself, without the frame of a gauge.
+    if (m == Metric.CAR) {
+        val round = place == Place.MAIN || place == Place.DIAL
+        val side = minOf(width, height)
+        Box(all, Alignment.Center) {
+            Slot(editor, slot, if (round) Modifier.size(side) else all, if (round) Sign.MIDDLE else if (place == Place.SMALL) Sign.NONE else Sign.BAR) { CarPicture(LocalCar.current, Modifier.fillMaxSize()) }
+            if (place == Place.MAIN && editor.step == null) StatusFoot(live.now[Channel.OIL], problem, side, live.fuelIsLow)
+        }
+        return
+    }
     when (place) {
         Place.MAIN, Place.DIAL -> Box(all, Alignment.Center) {
             val side = minOf(width, height)

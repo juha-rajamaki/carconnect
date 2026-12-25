@@ -2,6 +2,7 @@ package com.z4gauges.app.ui
 
 import androidx.compose.foundation.Canvas
 import com.z4gauges.app.Live
+import com.z4gauges.app.data.Car
 import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.Tone
 import androidx.compose.ui.geometry.CornerRadius
@@ -142,6 +143,9 @@ fun MusicGauge(side: Dp) = Box(Modifier.size(side), Alignment.Center) {
     }
     MusicControls(Modifier.size(side * 0.68f, side * 0.5f))
 }
+
+/** The car chosen in Settings. */
+val LocalCar = staticCompositionLocalOf { Car.BLACK }
 
 private const val CELLS = 10
 

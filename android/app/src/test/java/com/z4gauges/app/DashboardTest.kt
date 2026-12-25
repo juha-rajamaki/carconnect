@@ -39,7 +39,7 @@ class DashboardTest {
         assertEquals(Look.BAR, Place.TILE.look(BATTERY)); assertEquals(Look.DIAL, Place.DIAL.look(BATTERY)); assertEquals(Look.DIAL, Place.MAIN.look(ENERGY))
         assertEquals(Look.LEVEL, Place.TILE.look(HYBRID)); assertEquals(Look.NUMBER, Place.SMALL.look(HYBRID))
         assertEquals(Look.LIST, Place.SMALL.look(GEAR)); assertEquals(Look.WORD, Place.SMALL.look(DRIVE_MODE)); assertEquals(Look.LIST, Place.TILE.look(DRIVE_MODE))
-        assertEquals(Look.PICTURE, Place.TILE.look(WEATHER)); assertEquals(Look.BUTTONS, Place.DIAL.look(MUSIC)); assertEquals(Look.DIAL, Place.TILE.look(G_FORCE))
+        assertEquals(Look.PICTURE, Place.TILE.look(WEATHER)); for (p in Place.entries) assertEquals(Look.PICTURE, p.look(CAR)); assertEquals(Look.BUTTONS, Place.DIAL.look(MUSIC)); assertEquals(Look.DIAL, Place.TILE.look(G_FORCE))
     }
 
     @Test fun lowPlacesOfAPhoneShowOnlyTheModeInUse() {

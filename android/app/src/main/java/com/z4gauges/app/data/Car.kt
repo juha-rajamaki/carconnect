@@ -4,10 +4,10 @@ import androidx.annotation.DrawableRes
 import com.z4gauges.app.R
 
 /** The cars with a picture. The settings offer those that have the chosen engine. */
-enum class Car(val plate: String, val color: String, @DrawableRes val picture: Int) {
-    BLACK("BORRE", "Black Z4", R.drawable.z4_car_black),
-    RED("TOMMI", "Red Z4", R.drawable.z4_car_red),
-    G20("BORRE", "Black 3 Series G20", R.drawable.g20_car_black);
+enum class Car(val plate: String, val color: String, val shortName: String, @DrawableRes val picture: Int) {
+    BLACK("BORRE", "Black Z4", "Black Z4", R.drawable.z4_car_black),
+    RED("TOMMI", "Red Z4", "Red Z4", R.drawable.z4_car_red),
+    G20("BORRE", "Black 3 Series G20", "Black G20", R.drawable.g20_car_black);
 
     companion object {
         private val Z4S = listOf(BLACK, RED)

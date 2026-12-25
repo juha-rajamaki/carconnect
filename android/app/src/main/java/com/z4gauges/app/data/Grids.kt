@@ -15,6 +15,7 @@ fun Place.look(m: Metric): Look {
     val round = place == Place.MAIN || place == Place.DIAL
     return when {
         m == Metric.MUSIC -> Look.BUTTONS
+        m == Metric.CAR -> Look.PICTURE
         m == Metric.GEAR || m == Metric.DRIVE_MODE && place != Place.SMALL -> Look.LIST
         m.wordOnly -> Look.WORD
         round || m == Metric.G_FORCE -> Look.DIAL

@@ -86,6 +86,7 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
     val gap = if (compact) 8.dp else 12.dp
     val chosen = editor.shown.gauges[slot]
     val units = LocalUnits.current
+    val car = LocalCar.current
     Page(modifier, "Change ${chosen.name(units).replaceFirstChar { it.lowercase() }}", {
         PageButton("Reset all") { editor.reset() }
         PageButton("Cancel") { editor.back() }
@@ -110,6 +111,7 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
                             val text = when {
                                 v != null -> if (m.unit == "h:mm" || m.unit.isEmpty()) m.text(v) else "${m.text(v, units = units)} ${units.name(m.unit)}"
                                 m == Metric.MUSIC -> ""
+                                m == Metric.CAR -> car.shortName
                                 m == Metric.LAUNCH -> "Not timed yet"
                                 m == Metric.FUEL_USE && live.now.fuelRate != null -> "After ${units.text(0.5f, "km", 1)} ${units.name("km")}"
                                 live.now.channels.isEmpty() -> "" // not connected

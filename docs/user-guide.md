@@ -83,6 +83,10 @@ These gauges work with the 3 Series G20 and the OBDLink CX. They have not been t
 - **Hybrid battery** shows the charge of the 330e's drive battery, drawn as a battery that fills up. Other models show "–".
 - **Fuel and battery** shows both in one gauge: the fuel rises on the left side and the hybrid battery on the right.
 
+### Car
+
+**Car** shows a picture of the car chosen on the **Car** tab of the settings. The headlights of the red Z4 and the G20 switch on when the page opens. It fits in every place of every grid.
+
 ### Save your own dashboards
 
 Start editing a page and press **Dashboards**.

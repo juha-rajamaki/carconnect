@@ -55,7 +55,9 @@ enum class Metric(
     /** BMW's number of the [DriveMode]. */
     DRIVE_MODE("Drive mode", "", 0, 0f, 4f, 1f, value = { it.now.mode?.code?.toFloat() }),
     /** The value is the fuel alone, for the list of gauges. */
-    ENERGY("Fuel and battery", "%", 0, 0f, 100f, 20f, small = false, tone = { if (it <= 10f) Tone.BAD else Tone.NORMAL }, value = { it.now.fuelLevel });
+    ENERGY("Fuel and battery", "%", 0, 0f, 100f, 20f, small = false, tone = { if (it <= 10f) Tone.BAD else Tone.NORMAL }, value = { it.now.fuelLevel }),
+    /** A picture of the car chosen in Settings. */
+    CAR("Car", "", 0, 0f, 4f, 1f, value = { null });
 
     /** How full something is. Drawn as a tank or a battery. */
     val isLevel get() = this == FUEL_LEVEL || this == HYBRID

@@ -157,7 +157,7 @@ fun ConnectScreen(modifier: Modifier, engine: Engine, car: Car, adapter: Adapter
 
 /** The car in front of a yellow slab, so that even a black one stands out from the black screen. */
 @Composable
-private fun CarPicture(car: Car, modifier: Modifier) = Box(modifier, Alignment.Center) {
+fun CarPicture(car: Car, modifier: Modifier) = Box(modifier, Alignment.Center) {
     // Keeps its shape in a tall card: the slab follows the car, not the space around it.
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
         val height = minOf(maxHeight, maxWidth * 0.46f)
