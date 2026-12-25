@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.util.lerp
@@ -95,14 +96,16 @@ fun IntroScreen(systemSplashGone: () -> Boolean, onDone: () -> Unit) {
 
 /** [inside] fades what is within the ring and [glow] the light around it, so nothing is left in front of the screen that opens there. */
 private fun DrawScope.gauge(drop: Float, level: Float, inside: Float, glow: Float, needle: Path) {
+    // The icon has the colours of Race. The rest of the way is in those of the chosen theme.
+    val main = lerp(Theme.RACE.main, Z4.Main, drop)
     // The icon is all yellow; that drains away before the needle starts to fill it again.
     val lit = if (drop < 1f) 1f - drop else level
     val heat = ((level - 0.3f) / 0.7f).coerceIn(0f, 1f)
     arc(0f, 1f, Z4.Track, STROKE, drop)
     arc(RED, 1f, Z4.RedZone, STROKE, drop)
-    if (heat > 0f) for (i in 1..4) arc(0f, lit, Z4.Yellow, STROKE + i * 2.5f, 0.07f * heat * glow)
+    if (heat > 0f) for (i in 1..4) arc(0f, lit, main, STROKE + i * 2.5f, 0.07f * heat * glow)
     // Before the drop is over the red zone would show in the yellow icon.
-    arc(0f, if (drop < 1f) lit else minOf(lit, RED), Z4.Yellow, STROKE)
+    arc(0f, if (drop < 1f) lit else minOf(lit, RED), main, STROKE)
     if (drop >= 1f && lit > RED) arc(RED, lit, Z4.Red, STROKE)
 
     for (i in 0..8) rotate(START + SWEEP * i / 8, Offset.Zero) {
@@ -111,7 +114,7 @@ private fun DrawScope.gauge(drop: Float, level: Float, inside: Float, glow: Floa
     }
 
     val bar = 12f * if (drop < 1f) 1f - drop * 0.8f else lerp(0.2f, 1f, level)
-    drawLine(Z4.Cyan, Offset(-bar, 22f), Offset(bar, 22f), 4f, alpha = inside)
+    drawLine(lerp(Theme.RACE.second, Z4.Second, drop), Offset(-bar, 22f), Offset(bar, 22f), 4f, alpha = inside)
 
     // Pointing right along x: from the icon's slanted sliver to a needle turning around the middle.
     needle.rewind()

@@ -35,6 +35,8 @@ import com.z4gauges.app.data.TripMeter
 import com.z4gauges.app.data.Units
 import com.z4gauges.app.data.Weather
 import com.z4gauges.app.ui.SettingsTab
+import com.z4gauges.app.ui.Theme
+import com.z4gauges.app.ui.Z4
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -121,6 +123,7 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     /** The adapter in the car. Remembered between starts. */
     var adapter by mutableStateOf(Adapter.entries.find { it.name == settings.getString("adapter", null) } ?: Adapter.CX)
         private set
+    init { Z4.theme = Theme.named(settings.getString("theme", null)) }
     private val editors = Page.entries.associateWith { p ->
         DashboardEditor(p, settings.getString(p.key, null)) { settings.edit().putString(p.key, it).apply() }
     }
@@ -187,6 +190,11 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         if (cars.size == 1) return
         car = choice
         settings.edit().putString("car", choice.name).apply()
+    }
+
+    fun use(choice: Theme) {
+        Z4.theme = choice
+        settings.edit().putString("theme", choice.name).apply()
     }
 
     fun use(choice: Adapter) {

@@ -82,14 +82,14 @@ fun CutButton(
     text: String, modifier: Modifier = Modifier, size: Int = 26, fill: Color = Z4.Button, ink: Color = Z4.White,
     corner: Dp = 16.dp, enabled: Boolean = true, onClick: () -> Unit,
 ) = Box(
-    modifier.clip(CutShape(corner)).background(fill).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+    modifier.clip(CutShape(corner)).fill(fill).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     contentAlignment = Alignment.Center,
 ) { Title(text, size, color = ink) }
 
 /** Square button with a drawn picture. [label] is read aloud by TalkBack. */
 @Composable
 fun IconButton(label: String, modifier: Modifier, icon: Dp, fill: Color = Z4.Button, enabled: Boolean = true, onClick: () -> Unit, draw: DrawScope.() -> Unit) = Box(
-    modifier.clip(CutShape(12.dp)).background(fill)
+    modifier.clip(CutShape(12.dp)).fill(fill)
         // Without clickable, a tap goes on to whatever is behind.
         .then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
         .semantics { contentDescription = label },
@@ -106,7 +106,7 @@ private val TABS = listOf(Screen.DAILY to "Daily", Screen.SPORT to "Sport", Scre
 
 @Composable
 private fun Tab(screen: Screen, label: String, on: Boolean, size: Int, modifier: Modifier, open: (Screen) -> Unit) = CutButton(
-    label, modifier.semantics { selected = on }, size, if (on) Z4.Yellow else Z4.Button, if (on) Z4.Ground else Z4.White,
+    label, modifier.semantics { selected = on }, size, if (on) Z4.Main else Z4.Button, if (on) Z4.Ground else Z4.White,
 ) { open(screen) }
 
 /** Sign with a blunt point to the left. */
@@ -133,9 +133,9 @@ private fun BackButton(modifier: Modifier, open: (Screen) -> Unit) {
             .clickable(touch, null, role = Role.Button) { open(Screen.CONNECT) }.semantics { contentDescription = "Back to the car" },
     ) {
         val u = size.height / 68
-        drawRect(Z4.Yellow, alpha = push)
+        drawRect(Z4.Main, alpha = push)
         // Half of the line falls outside the shape and is clipped away.
-        drawOutline(BackShape.createOutline(size, layoutDirection, this), Z4.Yellow, style = Stroke(6.2f * u))
+        drawOutline(BackShape.createOutline(size, layoutDirection, this), Z4.Main, style = Stroke(6.2f * u))
         // Two chevrons, 66 units wide together and a little right of the middle because of the point.
         val left = size.width / 2 - 30 * u - 4 * u * push
         arrow.rewind()
@@ -144,21 +144,21 @@ private fun BackButton(modifier: Modifier, open: (Screen) -> Unit) {
             arrow.moveTo(x, y); arrow.lineTo(x + 22 * u, y - 22 * u); arrow.lineTo(x + 37 * u, y - 22 * u)
             arrow.lineTo(x + 15 * u, y); arrow.lineTo(x + 37 * u, y + 22 * u); arrow.lineTo(x + 22 * u, y + 22 * u); arrow.close()
         }
-        drawPath(arrow, lerp(Z4.Yellow, Z4.Ground, push))
+        drawPath(arrow, lerp(Z4.Main, Z4.Ground, push))
     }
 }
 
 @Composable
 fun BottomTabs(current: Screen, open: (Screen) -> Unit) =
     Row(Modifier.fillMaxWidth().height(68.dp), Arrangement.spacedBy(12.dp)) {
-        BackButton(Modifier.width(140.dp).fillMaxHeight(), open)
+        BackButton(Modifier.padding(end = 24.dp).width(140.dp).fillMaxHeight(), open) // apart from the pages
         TABS.forEach { (s, l) -> Tab(s, l, s == current, 26, Modifier.weight(1f).fillMaxHeight(), open) }
     }
 
 @Composable
 fun SideTabs(current: Screen, open: (Screen) -> Unit) =
     Column(Modifier.width(96.dp).fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
-        BackButton(Modifier.fillMaxWidth().height(54.dp), open)
+        BackButton(Modifier.padding(bottom = 18.dp).fillMaxWidth().height(54.dp), open)
         TABS.forEach { (s, l) -> Tab(s, l, s == current, 22, Modifier.weight(1f).fillMaxWidth(), open) }
     }
 
@@ -168,7 +168,7 @@ fun SlantBar(fraction: Float, color: Color, modifier: Modifier, step: Dp = 16.dp
     Canvas(modifier) {
         drawRect(Z4.Track)
         if (redFrom != null) drawRect(Z4.RedZone, Offset(size.width * redFrom, 0f))
-        drawRect(color, size = Size(size.width * fraction.coerceIn(0f, 1f), size.height))
+        drawRect(barPaint(color), size = Size(size.width * fraction.coerceIn(0f, 1f), size.height))
         clipRect {
             val lean = size.height * 0.36f
             var x = step.toPx()
@@ -202,7 +202,7 @@ private fun facets(path: Path, segments: Int, from: Float, to: Float) {
     at(to).let { path.lineTo(it.x, it.y) }
 }
 
-fun DrawScope.octagon(center: Offset, radius: Float): Path = Path().apply {
+fun octagon(center: Offset, radius: Float): Path = Path().apply {
     for (k in 0 until 8) {
         val a = Math.toRadians(22.5 + 45.0 * k)
         val x = center.x + radius * cos(a).toFloat()
@@ -216,12 +216,12 @@ val SMALL_DIAL = 195.dp
 
 /** Faceted 270 degree gauge in an octagon. Drawn in a 400x400 space and scaled to [side]. [value] and [redFrom] are fractions of the scale. [foot] leaves room for a [StatusFoot].
  * The scale is red up to [lowTo] as well, and [sign] is a small picture in the open end of the dial.
- * A dial below [SMALL_DIAL] has no room for the numbers of its scale. */
+ * [digital] leaves out the scale, for numbers alone. A dial below [SMALL_DIAL] has no room for the numbers of its scale. */
 @Composable
 fun Gauge(
     label: String, text: String, unit: String, value: Float?, scale: List<String>,
     segments: Int, color: Color, side: Dp, textSize: Int, redFrom: Float? = null,
-    second: Pair<String, String>? = null, foot: Boolean = false, lowTo: Float? = null, sign: (DrawScope.(Color) -> Unit)? = null,
+    second: Pair<String, String>? = null, foot: Boolean = false, lowTo: Float? = null, sign: (DrawScope.(Color) -> Unit)? = null, digital: Boolean = false,
 ) {
     val fraction = value?.coerceIn(0f, 1f) ?: 0f
     val measurer = rememberTextMeasurer()
@@ -236,6 +236,7 @@ fun Gauge(
             drawPath(frame, Z4.Face)
             drawPath(frame, Z4.Line, style = Stroke(2f))
             brackets()
+            if (digital) return@Canvas
             facets(path, segments, 0f, 1f)
             drawPath(path, Z4.Track, style = Stroke(28f))
             if (redFrom != null) {
@@ -248,8 +249,9 @@ fun Gauge(
             }
             if (fraction > 0f) {
                 facets(path, segments, 0f, fraction)
-                drawPath(path, color.copy(alpha = 0.17f), style = Stroke(48f))
-                drawPath(path, color, style = Stroke(28f))
+                val paint = dialPaint(color)
+                drawPath(path, paint, 0.17f, Stroke(48f))
+                drawPath(path, paint, style = Stroke(28f))
             }
             for (i in 0..segments) {
                 val f = i.toFloat() / segments
@@ -259,16 +261,16 @@ fun Gauge(
                 drawPath(Path().apply { moveTo(382f, 200f); lineTo(342f, 191f); lineTo(342f, 209f); close() }, Z4.White)
             }
         }
-        if (!small) Canvas(Modifier.fillMaxSize()) {
+        if (!small && !digital) Canvas(Modifier.fillMaxSize()) {
             scale.forEachIndexed { i, t ->
                 val at = point(116f, i.toFloat() / (scale.size - 1)) * (size.width / 400f)
                 val layout = measurer.measure(t, labelStyle((21 * k).toInt().coerceAtLeast(16), Z4.White))
                 drawText(layout, topLeft = at - Offset(layout.size.width / 2f, layout.size.height / 2f))
             }
         }
-        Column(Modifier.offset(y = if (foot) (-6 * k).dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.offset(y = if (digital && (second != null || sign != null)) (-20 * k).dp else if (foot) (-6 * k).dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (small) Label(label, 16, Modifier.width(side * 0.58f), align = TextAlign.Center, lines = 2) else Label(label, (21 * k).toInt().coerceAtLeast(if (side < 250.dp) 16 else 20))
-            Title(text, textSize)
+            Title(text, textSize, color = if (digital && color == Z4.Red) Z4.Red else Z4.White)
             if (unit.isNotEmpty()) UnitText(unit, if (small) 14 else (19 * k).toInt().coerceAtLeast(18))
         }
         if (sign != null) Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = side * if (foot) 0.17f else 0.1f).size(side * 0.11f)) { sign(color) }
@@ -297,13 +299,13 @@ fun EnergyGauge(live: Live, side: Dp, foot: Boolean) {
             drawPath(frame, Z4.Face)
             drawPath(frame, Z4.Line, style = Stroke(2f))
             brackets()
-            fun arc(from: Float, to: Float, color: Color, width: Float = 28f) { facets(path, 20, from, to); drawPath(path, color, style = Stroke(width)) }
+            fun arc(from: Float, to: Float, color: Color, width: Float = 28f, alpha: Float = 1f) { facets(path, 20, from, to); drawPath(path, dialPaint(color), alpha, Stroke(width)) }
             arc(0f, 0.5f, Z4.Track); arc(0.5f, 1f, Z4.Track)
             arc(0f, live.lowFuel / 200f, Z4.RedZone)
             val f = (fuel ?: 0f).coerceIn(0f, 100f) / 200f
             val c = (charge ?: 0f).coerceIn(0f, 100f) / 200f
-            if (f > 0f) { arc(0f, f, fuelColor.copy(alpha = 0.17f), 48f); arc(0f, f, fuelColor) }
-            if (c > 0f) { arc(1f - c, 1f, chargeColor.copy(alpha = 0.17f), 48f); arc(1f - c, 1f, chargeColor) }
+            if (f > 0f) { arc(0f, f, fuelColor, 48f, 0.17f); arc(0f, f, fuelColor) }
+            if (c > 0f) { arc(1f - c, 1f, chargeColor, 48f, 0.17f); arc(1f - c, 1f, chargeColor) }
             for (i in 0..20) (i / 20f).let { drawLine(Z4.Face, point(142f, it), point(174f, it), if (i == 10) 14f else 4f) }
         }
         Column(Modifier.offset(y = if (foot) (-14 * k).dp else 0.dp), Arrangement.spacedBy((6 * k).dp), Alignment.CenterHorizontally) {
@@ -326,7 +328,7 @@ fun EnergyGauge(live: Live, side: Dp, foot: Boolean) {
 fun StatusFoot(oil: Float?, problem: String?, side: Dp, lowFuel: Boolean = false) {
     val state = if (problem == null) oil?.let { OilState.of(it) } else null
     val fuel = lowFuel && problem == null && (state == null || state == OilState.READY)
-    val fill = if (fuel) Z4.Red else when (state) { null -> Z4.Grey; OilState.HOT -> Z4.Red; OilState.COLD -> Z4.Cyan; else -> Z4.Yellow }
+    val fill = if (fuel) Z4.Red else when (state) { null -> Z4.Grey; OilState.HOT -> Z4.Red; OilState.COLD -> Z4.Second; else -> Z4.Main }
     val text = problem ?: if (fuel) "Low fuel" else state?.message?.replace(", ", ",\n") ?: "No oil temperature yet"
     val top = if (problem == null) 340f else 300f
     val k = side.value / 400f
@@ -350,12 +352,12 @@ fun StatusFoot(oil: Float?, problem: String?, side: Dp, lowFuel: Boolean = false
     }
 }
 
-private fun DrawScope.brackets() {
+fun DrawScope.brackets() {
     val c = 181.1f // half the octagon's width at radius 196
     val h = 75f
     for (sx in listOf(-1f, 1f)) for (sy in listOf(-1f, 1f)) {
         val corner = Offset(200 + sx * c, 200 + sy * h)
-        drawLine(Z4.Cyan, corner, corner + Offset(0f, -sy * 24), 3f)
-        drawLine(Z4.Cyan, corner, corner + Offset(-sx * 17, sy * 17), 3f)
+        drawLine(Z4.Second, corner, corner + Offset(0f, -sy * 24), 3f)
+        drawLine(Z4.Second, corner, corner + Offset(-sx * 17, sy * 17), 3f)
     }
 }

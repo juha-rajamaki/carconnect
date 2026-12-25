@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,11 +42,11 @@ import com.z4gauges.app.data.Grid
 import com.z4gauges.app.data.Page
 import com.z4gauges.app.data.Units
 
-enum class SettingsTab(val title: String) { GAUGES("Gauges"), CAR("Car"), ADAPTER("Adapter"), UNITS("Units") }
+enum class SettingsTab(val title: String) { GAUGES("Gauges"), THEME("Theme"), CAR("Car"), ADAPTER("Adapter"), UNITS("Units") }
 
 @Composable
 fun SettingsScreen(
-    modifier: Modifier, tab: SettingsTab, open: (SettingsTab) -> Unit, cars: List<Car>, chosen: Car, choose: (Car) -> Unit, units: Units, use: (Units) -> Unit, adapter: Adapter, useAdapter: (Adapter) -> Unit,
+    modifier: Modifier, tab: SettingsTab, open: (SettingsTab) -> Unit, cars: List<Car>, chosen: Car, choose: (Car) -> Unit, units: Units, use: (Units) -> Unit, adapter: Adapter, useAdapter: (Adapter) -> Unit, useTheme: (Theme) -> Unit,
     gridOf: (Page) -> Grid, onEdit: (Page) -> Unit, onDone: () -> Unit,
 ) {
     val compact = LocalCompact.current
@@ -59,7 +60,7 @@ fun SettingsScreen(
             SettingsTab.entries.forEach { t ->
                 val on = t == tab
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(CutShape(if (compact) 12.dp else 16.dp)).background(if (on) Z4.Yellow else Z4.Button).selectable(on, role = Role.Tab) { open(t) },
+                    Modifier.weight(1f).fillMaxHeight().clip(CutShape(if (compact) 12.dp else 16.dp)).fill(if (on) Z4.Main else Z4.Button).selectable(on, role = Role.Tab) { open(t) },
                     Alignment.Center,
                 ) { Title(t.title, if (compact) 20 else 26, color = if (on) Z4.Ground else Z4.White) }
             }
@@ -68,6 +69,7 @@ fun SettingsScreen(
         key(tab) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (tab == SettingsTab.GAUGES) PageCards(gridOf, onEdit)
+                else if (tab == SettingsTab.THEME) Themes(useTheme)
                 else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(gap)) {
                     when (tab) {
                         SettingsTab.CAR -> Cars(cars, chosen, choose)
@@ -110,8 +112,32 @@ private fun PageCards(gridOf: (Page) -> Grid, onEdit: (Page) -> Unit) {
                     Label(grid.title, if (compact) 17 else 24)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { GridPicture(grid, Z4.Grey) }
-                Box(Modifier.fillMaxWidth().height(if (compact) 40.dp else 60.dp).clip(CutShape(if (compact) 10.dp else 14.dp)).background(Z4.Yellow), Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(if (compact) 40.dp else 60.dp).clip(CutShape(if (compact) 10.dp else 14.dp)).fill(Z4.Main), Alignment.Center) {
                     Title("Edit", if (compact) 20 else 26, color = Z4.Ground)
+                }
+            }
+        }
+    }
+}
+
+/** Each theme on its own page, with a dial in its colours. */
+@Composable
+private fun Themes(use: (Theme) -> Unit) {
+    val compact = LocalCompact.current
+    val gap = if (compact) 10.dp else 16.dp
+    Column(Modifier.fillMaxSize().selectableGroup(), Arrangement.spacedBy(gap)) {
+        Theme.entries.chunked(4).forEach { row ->
+            Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(gap)) {
+                row.forEach { t ->
+                    val on = t == Z4.theme
+                    val shape = CutShape(if (compact) 14.dp else 20.dp)
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().clip(shape).page({ t }).border(if (on) 4.dp else 2.dp, if (on) t.main else t.line, shape).selectable(on, role = Role.RadioButton) { use(t) }.padding(if (compact) 8.dp else 16.dp),
+                        Arrangement.spacedBy(if (compact) 4.dp else 10.dp), Alignment.CenterHorizontally,
+                    ) {
+                        Canvas(Modifier.weight(1f).aspectRatio(1f, true)) { themeSign(t) }
+                        Title(t.title, if (compact) 17 else 26, color = if (on) t.main else Z4.White)
+                    }
                 }
             }
         }
@@ -129,14 +155,14 @@ private fun Cars(cars: List<Car>, chosen: Car, choose: (Car) -> Unit) {
         val shape = CutShape(if (compact) 14.dp else 20.dp)
         Row(
             Modifier.fillMaxWidth().height(if (compact) 62.dp else 112.dp).clip(shape).background(Z4.Face)
-                .border(if (on) 4.dp else 2.dp, if (on) Z4.Yellow else Z4.Line, shape)
+                .border(if (on) 4.dp else 2.dp, if (on) Z4.Main else Z4.Line, shape)
                 .selectable(on, role = Role.RadioButton) { choose(car) }.padding(horizontal = if (compact) 20.dp else 32.dp),
             Arrangement.spacedBy(if (compact) 18.dp else 28.dp), Alignment.CenterVertically,
         ) {
             Canvas(Modifier.size(if (compact) 24.dp else 36.dp)) {
                 val line = size.width * 0.12f
-                drawCircle(if (on) Z4.Yellow else Z4.Grey, (size.width - line) / 2, style = Stroke(line))
-                if (on) drawCircle(Z4.Yellow, size.width * 0.26f)
+                drawCircle(if (on) Z4.Main else Z4.Grey, (size.width - line) / 2, style = Stroke(line))
+                if (on) drawCircle(Z4.Main, size.width * 0.26f)
             }
             Title(car.plate, if (compact) 26 else 40, Modifier.width(if (compact) 130.dp else 200.dp))
             Label(car.color, if (compact) 20 else 28, Modifier.weight(1f))
@@ -157,7 +183,7 @@ private fun Choice(name: String, options: List<String>, chosen: Int, modifier: M
         options.forEachIndexed { i, text ->
             val on = i == chosen
             Box(
-                Modifier.width(if (compact) 88.dp else 122.dp).fillMaxHeight().clip(CutShape(if (compact) 10.dp else 14.dp)).background(if (on) Z4.Yellow else Z4.Button)
+                Modifier.width(if (compact) 88.dp else 122.dp).fillMaxHeight().clip(CutShape(if (compact) 10.dp else 14.dp)).fill(if (on) Z4.Main else Z4.Button)
                     .selectable(on, role = Role.RadioButton) { choose(i) }.semantics { contentDescription = "$name: $text" },
                 Alignment.Center,
             ) { Title(text, if (compact) 17 else 24, color = if (on) Z4.Ground else Z4.White) }

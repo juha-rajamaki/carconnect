@@ -6,10 +6,10 @@ import androidx.compose.runtime.setValue
 
 /**
  * The screens with gauges the user can change, each with its own dashboards.
- * [grid] and [gauges] are the original ones, the gauges in the order of the grid's places.
+ * [grid], [gauges] and [styles] are the original ones, the gauges in the order of the grid's places.
  */
-enum class Page(val title: String, val key: String, val gauges: List<Metric>, val grid: Grid = Grid.CENTRE) {
-    DAILY("Daily", "dashboards", listOf(Metric.RPM, Metric.BATTERY, Metric.BOOST, Metric.ENERGY, Metric.MUSIC)),
+enum class Page(val title: String, val key: String, val gauges: List<Metric>, val grid: Grid = Grid.CENTRE, val styles: Map<Metric, Style> = emptyMap()) {
+    DAILY("Daily", "dashboards", listOf(Metric.RPM, Metric.MUSIC, Metric.BOOST, Metric.ENERGY, Metric.OIL), styles = mapOf(Metric.OIL to Style.ANALOG)),
     SPORT("Sport", "sport", listOf(Metric.RPM, Metric.SPEED, Metric.BOOST, Metric.BATTERY, Metric.FUEL_LEVEL, Metric.GEAR, Metric.OIL), Grid.TRIPLE_FOUR),
     TRACK("Track", "track", listOf(
         Metric.BOOST, Metric.SPEED, Metric.G_FORCE, Metric.OIL, Metric.COOLANT, Metric.LAUNCH,
@@ -33,8 +33,8 @@ enum class Page(val title: String, val key: String, val gauges: List<Metric>, va
     }
 }
 
-/** A named set of gauges for one [Page], one for each place of [grid]. */
-data class Dashboard(val name: String, val gauges: List<Metric>, val grid: Grid = Grid.CENTRE) {
+/** A named set of gauges for one [Page], one for each place of [grid]. [styles] has the gauges whose style the user has chosen. */
+data class Dashboard(val name: String, val gauges: List<Metric>, val grid: Grid = Grid.CENTRE, val styles: Map<Metric, Style> = emptyMap()) {
     companion object {
         const val NAME_LENGTH = 16
         fun cleanName(text: String) = text.filterNot { it.isISOControl() }.take(NAME_LENGTH).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
@@ -43,7 +43,7 @@ data class Dashboard(val name: String, val gauges: List<Metric>, val grid: Grid 
 
 /** The saved dashboards of a page, never empty, and which of them is in use. */
 data class Dashboards(val all: List<Dashboard>, val used: Int = 0) {
-    constructor(page: Page) : this(listOf(Dashboard(page.title, page.gauges, page.grid)))
+    constructor(page: Page) : this(listOf(Dashboard(page.title, page.gauges, page.grid, page.styles)))
 
     val current get() = all[used]
 
@@ -55,8 +55,8 @@ data class Dashboards(val all: List<Dashboard>, val used: Int = 0) {
     /** True when a dashboard other than [except] already has this name. */
     fun taken(name: String, except: Int?) = all.withIndex().any { (i, b) -> i != except && b.name.equals(name.trim(), ignoreCase = true) }
 
-    /** The number in use on the first line, then a line for each dashboard: grid, gauges and name. */
-    fun save() = (listOf("$used") + all.map { b -> b.grid.name + ":" + b.gauges.joinToString(",") { it.name } + "\t" + b.name }).joinToString("\n")
+    /** The number in use on the first line, then a line for each dashboard: grid, gauges and name. A chosen style is after its gauge, as in BOOST@DIGITAL. */
+    fun save() = (listOf("$used") + all.map { b -> b.grid.name + ":" + b.gauges.joinToString(",") { m -> m.name + b.styles[m]?.let { "@" + it.name }.orEmpty() } + "\t" + b.name }).joinToString("\n")
 
     companion object {
         const val MOST = 20
@@ -68,8 +68,10 @@ data class Dashboards(val all: List<Dashboard>, val used: Int = 0) {
                 val name = Dashboard.cleanName(line.substringAfter('\t', "")).trim()
                 val places = line.substringBefore('\t')
                 val grid = if (':' in places) Grid.entries.firstOrNull { it.name == places.substringBefore(':') } else page.firstGrid
-                val gauges = places.substringAfter(':').split(",").mapNotNull { n -> Metric.entries.firstOrNull { it.name == n } }
-                if (name.isEmpty()) null else if (grid != null && page.accepts(gauges, grid)) Dashboard(name, gauges, grid) else Dashboard(name, page.gauges, page.grid)
+                val saved = places.substringAfter(':').split(",").mapNotNull { n -> Metric.entries.firstOrNull { it.name == n.substringBefore('@') }?.let { m -> m to Style.entries.firstOrNull { it.name == n.substringAfter('@', "") } } }
+                val gauges = saved.map { it.first }
+                val styles = saved.mapNotNull { (m, style) -> style?.let { m to it } }.toMap()
+                if (name.isEmpty()) null else if (grid != null && page.accepts(gauges, grid)) Dashboard(name, gauges, grid, styles) else Dashboard(name, page.gauges, page.grid, page.styles)
             }.take(MOST)
             return if (all.isEmpty()) Dashboards(page) else Dashboards(all, lines[0].toIntOrNull()?.takeIf { it in all.indices } ?: 0)
         }
@@ -113,13 +115,21 @@ class DashboardEditor(val page: Page, stored: String?, private val store: (Strin
     fun done() { keepDraft(); step = null }
     fun go(next: EditStep) { if (step != null) step = next }
 
-    fun put(slot: Int, metric: Metric) { draft = shown.copy(gauges = page.put(shown.gauges, slot, metric, shown.grid)); step = EditStep.Gauges }
+    /** Without a [style] the gauges keep the ones they have. [style] is kept only when it is not the usual one, so that the gauge suits its place after a change of grid. */
+    fun put(slot: Int, metric: Metric, style: Style? = null) {
+        val place = shown.grid.cells[slot].place
+        val gauges = page.put(shown.gauges, slot, metric, shown.grid)
+        val own = style != null && place != Place.SMALL && metric.hasStyles && style != place.usualStyle(metric)
+        // A small place shows only numbers, but the gauge keeps its style for the next place.
+        val styles = if (place == Place.SMALL || style == null) shown.styles else if (own) shown.styles + (metric to style) else shown.styles - metric
+        draft = shown.copy(gauges = gauges, styles = styles.filterKeys { it in gauges }); step = EditStep.Gauges
+    }
     /** Moves the gauges to another grid. Gauges that had no place in the previous grid come back from the saved dashboard. */
     fun use(grid: Grid) {
-        if (grid != shown.grid) draft = shown.copy(gauges = grid.fill(shown.gauges + saved.current.gauges + page.gauges), grid = grid)
+        if (grid != shown.grid) grid.fill(shown.gauges + saved.current.gauges + page.gauges).let { all -> draft = shown.copy(gauges = all, grid = grid, styles = (saved.current.styles.filterKeys { it !in shown.gauges } + shown.styles).filterKeys { it in all }) }
         step = EditStep.Gauges
     }
-    fun reset() { draft = shown.copy(gauges = page.gauges, grid = page.grid); step = EditStep.Gauges }
+    fun reset() { draft = shown.copy(gauges = page.gauges, grid = page.grid, styles = page.styles); step = EditStep.Gauges }
 
     fun use(index: Int) { keepDraft(); save(saved.copy(used = index)); step = null }
     fun editBoard(index: Int) { if (index != saved.used) use(index).also { edit() } else step = EditStep.Gauges }

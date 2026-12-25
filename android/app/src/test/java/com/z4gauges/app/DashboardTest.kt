@@ -11,7 +11,8 @@ class DashboardTest {
 
     @Test fun startsWithTheOriginalGauges() {
         val e = editor()
-        assertEquals(listOf(RPM, BATTERY, BOOST, ENERGY, MUSIC), e.shown.gauges); assertNull(e.step)
+        assertEquals(listOf(RPM, MUSIC, BOOST, ENERGY, OIL), e.shown.gauges); assertNull(e.step)
+        assertEquals("the oil is a dial", Look.DIAL, e.shown.grid.look(4, OIL, false, e.shown.styles[OIL]))
         for (p in Page.entries) { assertTrue(p.title, p.accepts(p.gauges)); assertEquals(p.title, Dashboards(p).current.name) }
         assertEquals(3, Page.entries.map { it.key }.toSet().size)
     }
@@ -19,7 +20,7 @@ class DashboardTest {
     @Test fun aGaugeShownTwiceChangesPlaces() {
         val p = Page.DAILY
         val b = p.put(p.gauges, 0, MUSIC)
-        assertEquals(listOf(MUSIC, BATTERY, BOOST, ENERGY, RPM), b)
+        assertEquals(listOf(MUSIC, RPM, BOOST, ENERGY, OIL), b)
         assertEquals(b, p.put(b, 0, MUSIC)); assertEquals(SPEED, p.put(b, 4, SPEED)[4])
     }
 
@@ -35,7 +36,7 @@ class DashboardTest {
     }
 
     @Test fun theListTellsHowAGaugeLooks() {
-        assertEquals(Look.DIAL, Place.TILE.look(BOOST)); assertEquals(Look.NUMBER, Place.SMALL.look(BOOST)); assertEquals(Look.NUMBER, Place.NUMBER.look(BOOST))
+        assertEquals(Look.DIAL, Place.TILE.look(BOOST)); assertEquals(Look.DIAL, Place.TILE.look(SPEED)); assertEquals(Look.NUMBER, Place.SMALL.look(BOOST)); assertEquals(Look.NUMBER, Place.NUMBER.look(BOOST))
         assertEquals(Look.BAR, Place.TILE.look(BATTERY)); assertEquals(Look.DIAL, Place.DIAL.look(BATTERY)); assertEquals(Look.DIAL, Place.MAIN.look(ENERGY))
         assertEquals(Look.LEVEL, Place.TILE.look(HYBRID)); assertEquals(Look.NUMBER, Place.SMALL.look(HYBRID))
         assertEquals(Look.LIST, Place.SMALL.look(GEAR)); assertEquals(Look.WORD, Place.SMALL.look(DRIVE_MODE)); assertEquals(Look.LIST, Place.TILE.look(DRIVE_MODE))
@@ -47,6 +48,64 @@ class DashboardTest {
             assertEquals("$g", Look.WORD, g.look(slot, DRIVE_MODE, true)); assertEquals("$g", Look.LIST, g.look(slot, DRIVE_MODE, false))
         }
         for (g in listOf(Grid.CENTRE, Grid.FIVE, Grid.SIX_DIALS, Grid.EIGHT)) assertEquals("$g", Look.LIST, g.look(1, DRIVE_MODE, true))
+    }
+
+    @Test fun dialsBesideTheMainOneAreAttachedToIt() {
+        // A phone: cells of 66 x 33 dp and gaps of 10.
+        fun pull(g: Grid, slot: Int, m: Metric) = g.attached(slot, m, 66f, 33f, 10f)?.shift ?: 0f
+        assertTrue(pull(Grid.CENTRE, 2, BOOST) < -5f); assertEquals(-pull(Grid.CENTRE, 2, BOOST), pull(Grid.CENTRE, 1, BOOST), 0.01f)
+        assertEquals(pull(Grid.FIVE, 4, BATTERY), pull(Grid.FIVE, 2, BATTERY), 0.01f); assertTrue(pull(Grid.FIVE, 2, BATTERY) < -5f)
+        assertEquals("tiles stay", 0f, pull(Grid.CENTRE, 2, BATTERY), 0f); assertEquals("the car has the frame of a dial", pull(Grid.CENTRE, 2, BOOST), pull(Grid.CENTRE, 2, CAR), 0f); assertTrue(pull(Grid.CENTRE, 2, CAR) != 0f)
+        assertEquals("not beside it", 0f, pull(Grid.SIDE, 2, BOOST), 0f); assertTrue(pull(Grid.SIDE, 1, BOOST) < 0f)
+        for (g in listOf(Grid.TRIPLE, Grid.TRIPLE_FOUR, Grid.TRIPLE_THREE, Grid.TRIPLE_DIALS, Grid.SIX_DIALS, Grid.TWIN)) for (slot in g.cells.indices) assertEquals("$g $slot", 0f, pull(g, slot, BOOST), 0f)
+    }
+
+    @Test fun attachedDialsAreLargeButCoverNothing() {
+        assertTrue("larger than its column", Grid.CENTRE.attached(2, BOOST, 66f, 33f, 10f)!!.side > 1.05f * (3 * 66f - 10f))
+        for ((w, h) in listOf(700f to 340f, 780f to 388f, 1292f to 585f, 1292f to 640f)) for (g in Grid.entries) for (m in listOf(BOOST, SPEED, BATTERY, CAR)) {
+            val column = w / 12; val row = h / 12; val gap = 10f
+            /** Left, top, right and bottom of what is drawn. */
+            fun box(slot: Int): List<Float> {
+                val c = g.cells[slot]
+                val a = g.attached(slot, m, column, row, gap) ?: return listOf(c.x * column, c.y * row, (c.x + c.w) * column - gap, (c.y + c.h) * row - gap)
+                val x = (c.x + c.w / 2) * column - gap / 2 + a.shift; val y = (c.y + c.h / 2) * row - gap / 2; val r = a.side * 0.453f
+                assertTrue("$g $slot is not smaller", a.side >= minOf(c.w * column, c.h * row) - gap - 0.01f)
+                return listOf(x - r, y - r, x + r, y + r)
+            }
+            for (a in g.cells.indices) if (g.attached(a, m, column, row, gap) != null) {
+                val p = box(a)
+                assertTrue("$g $a $m on the page", p[0] >= -0.1f && p[1] >= -0.1f && p[2] <= w - gap + 0.1f && p[3] <= h - gap + 0.1f)
+                for (b in g.cells.indices) if (b != a && g.cells[b].place != Place.MAIN) box(b).let { q ->
+                    assertTrue("$g $a $b $m", p[3] <= q[1] + 0.1f || q[3] <= p[1] + 0.1f || p[2] <= q[0] + 0.1f || q[2] <= p[0] + 0.1f)
+                }
+            }
+        }
+    }
+
+    @Test fun aGaugeCanBeDigitalOrAnalog() {
+        assertEquals(Look.DIAL, Place.TILE.look(BATTERY, Style.ANALOG)); assertEquals(Look.BAR, Place.TILE.look(BOOST, Style.DIGITAL)); assertEquals(Look.DIAL, Place.NUMBER.look(OIL, Style.ANALOG))
+        assertEquals(Look.NUMBER, Place.MAIN.look(RPM, Style.DIGITAL)); assertEquals(Look.LEVEL, Place.DIAL.look(ENERGY, Style.DIGITAL)); assertEquals(Look.NUMBER, Place.SMALL.look(OIL, Style.ANALOG))
+        for (p in Place.entries) for (s in Style.entries) for (m in Metric.entries) if (!m.hasStyles) assertEquals("$p $m", p.look(m), p.look(m, s))
+        val e = editor(); e.edit()
+        e.put(1, BATTERY, Style.ANALOG); e.put(2, BOOST, Style.DIGITAL); e.put(0, RPM, Style.ANALOG)
+        assertEquals("the usual one is not saved", mapOf(BATTERY to Style.ANALOG, BOOST to Style.DIGITAL, OIL to Style.ANALOG), e.shown.styles)
+        e.use(Grid.SIX); assertEquals(Style.ANALOG, e.shown.styles[BATTERY]); e.use(Grid.CENTRE); e.done()
+        assertEquals(e.shown, editor().shown); assertEquals(listOf(RPM, BATTERY, BOOST, ENERGY, OIL), editor().shown.gauges)
+        e.edit(); e.put(1, BATTERY, Style.DIGITAL); assertNull(e.shown.styles[BATTERY])
+        e.put(2, LOAD, Style.DIGITAL); assertEquals("gone with its gauge", mapOf(OIL to Style.ANALOG), e.shown.styles)
+        e.put(4, OIL, Style.DIGITAL); assertTrue(e.shown.styles.isEmpty()); e.reset(); assertEquals(Page.DAILY.styles, e.shown.styles)
+        val odd = Dashboards.load("0\nCENTRE:RPM@X,BATTERY@ANALOG,MUSIC@,ENERGY,BOOST\tA", Page.DAILY).current
+        assertEquals(mapOf(BATTERY to Style.ANALOG), odd.styles); assertEquals(listOf(RPM, BATTERY, MUSIC, ENERGY, BOOST), odd.gauges)
+    }
+
+    @Test fun aGaugeKeepsItsStyleUntilTheUserChooses() {
+        val e = editor(); e.edit()
+        e.put(1, SPEED); assertEquals(Page.DAILY.styles, e.shown.styles); assertEquals(Look.DIAL, e.shown.grid.look(1, SPEED, false, e.shown.styles[SPEED]))
+        e.put(1, BATTERY, Style.ANALOG); e.put(2, BATTERY); assertEquals("moves with its gauge", Style.ANALOG, e.shown.styles[BATTERY])
+        e.put(4, BATTERY); e.done(); e.edit()
+        val without = Grid.entries.first { g -> e.page.accepts(g.fill(e.shown.gauges + e.page.gauges), g) && BATTERY !in g.fill(e.shown.gauges + e.page.gauges) }
+        e.use(without); assertNull(e.shown.styles[BATTERY]); e.use(Grid.CENTRE)
+        assertEquals("comes back with its gauge", Style.ANALOG, e.shown.styles[BATTERY])
     }
 
     @Test fun theFourLargeDialsDoNotTouch() {
@@ -87,8 +146,8 @@ class DashboardTest {
     @Test fun changingTheGridKeepsTheGauges() {
         val e = editor()
         e.edit(); e.put(1, LOAD); e.use(Grid.EIGHT)
-        assertEquals(listOf(RPM, LOAD, BOOST, ENERGY, MUSIC), e.shown.gauges.take(5))
-        e.use(Grid.CENTRE); assertEquals(listOf(RPM, LOAD, BOOST, ENERGY, MUSIC), e.shown.gauges)
+        assertEquals(listOf(RPM, LOAD, BOOST, ENERGY, OIL), e.shown.gauges.take(5))
+        e.use(Grid.CENTRE); assertEquals(listOf(RPM, LOAD, BOOST, ENERGY, OIL), e.shown.gauges)
         e.go(EditStep.Grids); e.back(); assertEquals(EditStep.Gauges, e.step)
         e.use(Grid.SIX); e.reset(); assertEquals(Page.DAILY.grid, e.shown.grid); assertEquals(Page.DAILY.gauges, e.shown.gauges)
         assertEquals("unknown grid", Dashboards(Page.DAILY), Dashboards.load("0\nGONE:OIL,COOLANT,BATTERY,INTAKE,BOOST\tDaily", Page.DAILY))
@@ -130,7 +189,7 @@ class DashboardTest {
         val e = editor(); e.edit(); e.put(1, SPEED); e.keepSafe()
         assertEquals(SPEED, editor().shown.gauges[1])
         e.go(EditStep.Name(null, "New")); e.saveName()
-        assertEquals("the old one is still untouched", BATTERY, editor().saved.all[0].gauges[1])
+        assertEquals("the old one is still untouched", MUSIC, editor().saved.all[0].gauges[1])
         assertEquals("x".repeat(15), Dashboard.cleanName("x".repeat(15) + "\uD83D\uDE97"))
     }
 
@@ -144,7 +203,7 @@ class DashboardTest {
     @Test fun brokenSavesFallBack() {
         for (bad in listOf(null, "", "x", "9\n", "0\nOIL,OIL\t")) assertEquals(bad, Dashboards(Page.DAILY), Dashboards.load(bad, Page.DAILY))
         for (gauges in listOf("OIL,OIL,BOOST,LOAD,RPM", "OIL,GONE,BOOST,LOAD,RPM", ""))
-            assertEquals(Dashboards(listOf(Dashboard("A", Page.DAILY.gauges))), Dashboards.load("7\n$gauges\tA", Page.DAILY))
+            assertEquals(Dashboards(listOf(Dashboard("A", Page.DAILY.gauges, styles = Page.DAILY.styles))), Dashboards.load("7\n$gauges\tA", Page.DAILY))
         val old = Dashboards.load("0\nBOOST,RPM,OIL,INTAKE,PEAK_BOOST\tMine", Page.SPORT).current
         assertEquals("Sport had another grid then", Dashboard("Mine", listOf(BOOST, RPM, OIL, INTAKE, PEAK_BOOST), Grid.CENTRE), old)
         assertEquals("saved by an older version", listOf(OIL, COOLANT, BATTERY, INTAKE, BOOST), Dashboards.load("0\nOIL,COOLANT,BATTERY,INTAKE,BOOST\tDaily", Page.DAILY).current.gauges)

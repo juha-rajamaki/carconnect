@@ -19,7 +19,7 @@ You can also try the app without a car, using a simulated drive.
 | Screen | Contents |
 |---|---|
 | **Car** | Connection status and a picture of your car |
-| **Daily** | For calm driving: revs and speed, battery, fuel and hybrid battery, boost and music buttons |
+| **Daily** | For calm driving: revs and speed, boost, engine oil, fuel and hybrid battery, and music buttons |
 | **Sport** | For brisk driving: revs with speed and boost beside them, battery, fuel level, gear and engine oil |
 | **Track** | Rev bar, boost, speed, G-force, oil, coolant and 0–100 km/h time |
 | **Data** | Every reading with its lowest and highest value |

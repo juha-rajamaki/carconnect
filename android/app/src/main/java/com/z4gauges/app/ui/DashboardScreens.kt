@@ -57,6 +57,8 @@ import com.z4gauges.app.data.Grid
 import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.Look
 import com.z4gauges.app.data.Place
+import com.z4gauges.app.data.Style
+import com.z4gauges.app.data.usualStyle
 
 @Composable
 private fun Page(modifier: Modifier, title: String, buttons: @Composable () -> Unit, content: @Composable () -> Unit) {
@@ -75,7 +77,7 @@ private fun PageButton(text: String, main: Boolean = false, enabled: Boolean = t
     val compact = LocalCompact.current
     CutButton(
         text, Modifier.width(if (compact) 140.dp else 210.dp).fillMaxHeight(), if (compact) 18 else 24,
-        if (main) Z4.Yellow else Z4.Button, if (main) Z4.Ground else if (enabled) Z4.White else Z4.Grey, 12.dp, enabled, onClick,
+        if (main) Z4.Main else Z4.Button, if (main) Z4.Ground else if (enabled) Z4.White else Z4.Grey, 12.dp, enabled, onClick,
     )
 }
 
@@ -87,7 +89,21 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
     val chosen = editor.shown.gauges[slot]
     val units = LocalUnits.current
     val car = LocalCar.current
+    val place = editor.shown.grid.cells[slot].place
+    // Null until the user taps Digital or Analog: until then every gauge keeps its own style.
+    var style by remember(slot) { mutableStateOf<Style?>(null) }
+    fun styleOf(m: Metric) = style ?: editor.shown.styles[m] ?: place.usualStyle(m)
     Page(modifier, "Change ${chosen.name(units).replaceFirstChar { it.lowercase() }}", {
+        // The list shows at once how each gauge looks in the chosen style.
+        if (place != Place.SMALL) Row(Modifier.fillMaxHeight().selectableGroup(), Arrangement.spacedBy(4.dp)) {
+            Style.entries.forEach { s ->
+                val on = s == styleOf(chosen)
+                Box(
+                    Modifier.width(if (compact) 92.dp else 140.dp).fillMaxHeight().clip(CutShape(12.dp)).fill(if (on) Z4.Main else Z4.Button).selectable(on, role = Role.RadioButton) { style = s },
+                    Alignment.Center,
+                ) { Title(s.label, if (compact) 18 else 24, color = if (on) Z4.Ground else Z4.White) }
+            }
+        }
         PageButton("Reset all") { editor.reset() }
         PageButton("Cancel") { editor.back() }
     }) {
@@ -98,12 +114,12 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
                         val on = m == chosen
                         val v = m.value(live)
                         Row(
-                            Modifier.weight(1f).fillMaxHeight().clip(CutShape(12.dp)).background(if (on) Z4.Yellow else Z4.Button)
-                                .selectable(on, role = Role.RadioButton) { editor.put(slot, m) }.padding(horizontal = if (compact) 14.dp else 22.dp),
+                            Modifier.weight(1f).fillMaxHeight().clip(CutShape(12.dp)).fill(if (on) Z4.Main else Z4.Button)
+                                .selectable(on, role = Role.RadioButton) { editor.put(slot, m, style) }.padding(horizontal = if (compact) 14.dp else 22.dp),
                             Arrangement.spacedBy(if (compact) 10.dp else 16.dp), Alignment.CenterVertically,
                         ) {
-                            val look = editor.shown.grid.look(slot, m, compact)
-                            Canvas(Modifier.size(if (compact) 24.dp else 36.dp)) { sign(look, if (on) Z4.Ground else Z4.Yellow) }
+                            val look = editor.shown.grid.look(slot, m, compact, styleOf(m))
+                            Canvas(Modifier.size(if (compact) 24.dp else 36.dp)) { sign(look, if (on) Z4.Ground else Z4.Main) }
                             Column(Modifier.weight(1f)) {
                                 Label(m.name(units), if (compact) 18 else 26, color = if (on) Z4.Ground else Z4.White)
                                 Label(look.label, if (compact) 14 else 18, color = if (on) Z4.Ground else Z4.Grey)
@@ -117,7 +133,7 @@ fun PickScreen(live: Live, editor: DashboardEditor, slot: Int, modifier: Modifie
                                 live.now.channels.isEmpty() -> "" // not connected
                                 else -> "No data"
                             }
-                            UnitText(text, if (compact) 17 else 22, color = if (on) Z4.Ground else if (v == null) Z4.Grey else Z4.Cyan)
+                            UnitText(text, if (compact) 17 else 22, color = if (on) Z4.Ground else if (v == null) Z4.Grey else Z4.Second)
                         }
                     }
                 }
@@ -166,14 +182,14 @@ fun GridScreen(editor: DashboardEditor, modifier: Modifier) {
                         val on = grid == editor.shown.grid
                         val shape = CutShape(if (compact) 14.dp else 20.dp)
                         Column(
-                            Modifier.weight(1f).fillMaxHeight().clip(shape).background(Z4.Face).border(if (on) 4.dp else 2.dp, if (on) Z4.Yellow else Z4.Line, shape)
+                            Modifier.weight(1f).fillMaxHeight().clip(shape).background(Z4.Face).border(if (on) 4.dp else 2.dp, if (on) Z4.Main else Z4.Line, shape)
                                 .selectable(on, role = Role.RadioButton) { editor.use(grid) }.padding(if (compact) 10.dp else 18.dp),
                             Arrangement.spacedBy(if (compact) 5.dp else 12.dp),
                         ) {
                             Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                                GridPicture(grid, if (on) Z4.Yellow else Z4.Grey)
+                                GridPicture(grid, if (on) Z4.Main else Z4.Grey)
                             }
-                            Title(grid.title, if (compact) 14 else 20, color = if (on) Z4.Yellow else Z4.White)
+                            Title(grid.title, if (compact) 14 else 20, color = if (on) Z4.Main else Z4.White)
                         }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -225,7 +241,7 @@ fun BoardsScreen(editor: DashboardEditor, step: EditStep.Boards, modifier: Modif
                 val shape = CutShape(16.dp)
                 Row(
                     Modifier.fillMaxWidth().height(if (compact) 68.dp else 104.dp).clip(shape).background(Z4.Face)
-                        .border(if (on) 4.dp else 2.dp, if (on) Z4.Yellow else Z4.Line, shape),
+                        .border(if (on) 4.dp else 2.dp, if (on) Z4.Main else Z4.Line, shape),
                     Arrangement.spacedBy(if (compact) 8.dp else 12.dp), Alignment.CenterVertically,
                 ) {
                     val units = LocalUnits.current
@@ -237,7 +253,7 @@ fun BoardsScreen(editor: DashboardEditor, step: EditStep.Boards, modifier: Modif
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Title(b.name, if (compact) 22 else 34, Modifier.alignByBaseline())
-                            if (on) UnitText("In use", if (compact) 16 else 22, Modifier.alignByBaseline(), Z4.Yellow)
+                            if (on) UnitText("In use", if (compact) 16 else 22, Modifier.alignByBaseline(), Z4.Main)
                         }
                         Label(gauges, if (compact) 16 else 22, lines = 1)
                     }
@@ -247,7 +263,7 @@ fun BoardsScreen(editor: DashboardEditor, step: EditStep.Boards, modifier: Modif
                         CutButton("Delete", button.semantics { contentDescription = "Delete ${b.name} for good" }, size, Z4.Red, Z4.Ground, 12.dp) { editor.delete(i) }
                         CutButton("Keep", button, size, corner = 12.dp) { editor.back() }
                     } else {
-                        if (!on) CutButton("Use", button.semantics { contentDescription = "Use ${b.name}" }, size, Z4.Yellow, Z4.Ground, 12.dp) { editor.use(i) }
+                        if (!on) CutButton("Use", button.semantics { contentDescription = "Use ${b.name}" }, size, Z4.Main, Z4.Ground, 12.dp) { editor.use(i) }
                         CutButton("Edit", button.semantics { contentDescription = "Edit ${b.name}" }, size, corner = 12.dp) { editor.editBoard(i) }
                         CutButton("Rename", button.semantics { contentDescription = "Rename ${b.name}" }, size, corner = 12.dp) { editor.go(EditStep.Name(i, b.name)) }
                         if (boards.all.size > 1)
@@ -284,8 +300,8 @@ fun NameScreen(editor: DashboardEditor, step: EditStep.Name, modifier: Modifier)
                 field = if (kept == it.text) it else TextFieldValue(kept, TextRange(minOf(it.selection.end, kept.length)))
             },
             Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Dashboard name" }.clip(shape).background(Z4.Face)
-                .border(3.dp, Z4.Cyan, shape).padding(24.dp, if (compact) 12.dp else 20.dp),
-            textStyle = titleStyle(if (compact) 28 else 44), singleLine = true, cursorBrush = SolidColor(Z4.Yellow),
+                .border(3.dp, Z4.Second, shape).padding(24.dp, if (compact) 12.dp else 20.dp),
+            textStyle = titleStyle(if (compact) 28 else 44), singleLine = true, cursorBrush = SolidColor(Z4.Main),
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { editor.saveName() }),
         )

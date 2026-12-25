@@ -1,5 +1,6 @@
 package com.z4gauges.app.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,10 +14,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,9 +31,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -41,8 +55,8 @@ import com.z4gauges.app.Connection
 import com.z4gauges.app.data.Car
 import com.z4gauges.app.data.Channel
 import com.z4gauges.app.data.Engine
-import com.z4gauges.app.data.OilLimits
 import com.z4gauges.app.data.Metric
+import com.z4gauges.app.data.OilLimits
 import com.z4gauges.app.data.Page
 import com.z4gauges.app.data.Readings
 
@@ -70,9 +84,9 @@ private fun EngineCard(engine: Engine, modifier: Modifier, onConnect: () -> Unit
     val compact = LocalCompact.current
     val on = engine.enabled
     val ink = if (on) Z4.Ground else Color(0xFFC9C9C4)
-    val sub = if (on) Color(0xFF3B3903) else Z4.Grey
+    val sub = if (on) lerp(Z4.Ground, Z4.Main, 0.2f) else Z4.Grey
     Column(
-        modifier.clip(CutShape(if (compact) 18.dp else 28.dp)).background(if (on) Z4.Yellow else Color(0xFF151518))
+        modifier.clip(CutShape(if (compact) 18.dp else 28.dp)).fill(if (on) Z4.Main else lerp(Z4.Button, Color.Black, 0.2f))
             .padding(if (compact) 18.dp else 28.dp),
         Arrangement.SpaceBetween,
     ) {
@@ -87,7 +101,7 @@ private fun EngineCard(engine: Engine, modifier: Modifier, onConnect: () -> Unit
         }
         CutButton(
             if (on) "Connect" else "Coming later", Modifier.fillMaxWidth().height(if (compact) 60.dp else 84.dp).semantics { if (on) contentDescription = "Connect ${engine.code}" }, if (compact) 22 else 28,
-            if (on) Z4.Ground else Z4.Track, if (on) Z4.Yellow else Z4.Grey, enabled = on, onClick = onConnect,
+            if (on) Z4.Ground else Z4.Track, if (on) Z4.Main else Z4.Grey, enabled = on, onClick = onConnect,
         )
     }
 }
@@ -118,7 +132,7 @@ fun ConnectScreen(modifier: Modifier, engine: Engine, car: Car, adapter: Adapter
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Title(
                 if (connected) "${engine.car} connected" else state.problem ?: "Connecting to your ${engine.car}", if (compact) 26 else if (state.problem != null) 36 else 68,
-                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, if (connected) Z4.Yellow else if (state.failed) Z4.Red else Z4.White, lines = 2,
+                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, if (connected) Z4.Main else if (state.failed) Z4.Red else Z4.White, lines = 2,
             )
             GearButton(if (compact) 48.dp else 72.dp, onSettings)
         }
@@ -126,9 +140,9 @@ fun ConnectScreen(modifier: Modifier, engine: Engine, car: Car, adapter: Adapter
         Row(Modifier.fillMaxWidth().height(if (compact) 70.dp else 108.dp), Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
             steps.forEachIndexed { i, (name, result) ->
                 val (text, color) = when {
-                    state.step > i -> result to Z4.Yellow
+                    state.step > i -> result to Z4.Main
                     state.step == i && state.failed -> "Not connected" to Z4.Red
-                    state.step == i -> "Connecting" to Z4.Cyan
+                    state.step == i -> "Connecting" to Z4.Second
                     else -> "Waiting" to Z4.Grey
                 }
                 Panel(Modifier.weight(1f).fillMaxHeight(), if (compact) 14.dp else 20.dp) {
@@ -148,16 +162,16 @@ fun ConnectScreen(modifier: Modifier, engine: Engine, car: Car, adapter: Adapter
             val active = connected || state.failed || opened
             CutButton(
                 if (state.failed) "Try again" else "Open gauges", Modifier.weight(1f).fillMaxHeight(), if (compact) 24 else 34,
-                if (active) Z4.Yellow else Z4.Track, if (active) Z4.Ground else Z4.Grey, 20.dp, enabled = active,
+                if (active) Z4.Main else Z4.Track, if (active) Z4.Ground else Z4.Grey, 20.dp, enabled = active,
                 onClick = if (state.failed) onRetry else onOpen,
             )
         }
     }
 }
 
-/** The car in front of a yellow slab, so that even a black one stands out from the black screen. */
+/** The car in front of a bright slab, so that even a black one stands out from the black screen. */
 @Composable
-fun CarPicture(car: Car, modifier: Modifier) = Box(modifier, Alignment.Center) {
+private fun CarPicture(car: Car, modifier: Modifier) = Box(modifier, Alignment.Center) {
     // Keeps its shape in a tall card: the slab follows the car, not the space around it.
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
         val height = minOf(maxHeight, maxWidth * 0.46f)
@@ -169,7 +183,8 @@ fun CarPicture(car: Car, modifier: Modifier) = Box(modifier, Alignment.Center) {
                 moveTo(0f, top); lineTo(size.width - cut, top); lineTo(size.width, top + cut)
                 lineTo(size.width, floor); lineTo(cut, floor); lineTo(0f, floor - cut); close()
             }
-            drawPath(slab, Brush.verticalGradient(listOf(Z4.Yellow, Color(0xFFB8A800)), top, floor))
+            drawPath(slab, barPaint(Z4.Main))
+            drawPath(slab, Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.27f)), top, floor))
             clipPath(slab) {
                 val step = size.height * 0.2f
                 var x = size.width * 0.74f
@@ -178,7 +193,7 @@ fun CarPicture(car: Car, modifier: Modifier) = Box(modifier, Alignment.Center) {
                     x += step
                 }
             }
-            drawLine(Z4.Cyan, Offset(cut, floor + 6.dp.toPx()), Offset(size.width, floor + 6.dp.toPx()), 3.dp.toPx())
+            drawLine(Z4.Second, Offset(cut, floor + 6.dp.toPx()), Offset(size.width, floor + 6.dp.toPx()), 3.dp.toPx())
             // Shadow under the car
             scale(1f, 0.09f, Offset(size.width / 2, size.height * 0.93f)) {
                 val r = size.height * 1.15f
@@ -191,12 +206,52 @@ fun CarPicture(car: Car, modifier: Modifier) = Box(modifier, Alignment.Center) {
     }
 }
 
+/** The front of the car up close, in the same frame as the dials. All the pictures have the front on the left. [foot] leaves room for the state of the oil. */
+@Composable
+fun FramedCar(car: Car, side: Dp, modifier: Modifier, foot: Boolean) = Box(modifier, Alignment.Center) {
+    Canvas(Modifier.fillMaxSize()) { drawPath(octagon(center, size.width * 0.49f), Z4.Face) }
+    Box(Modifier.fillMaxSize().clip(DialShape), Alignment.Center) {
+        CarCard(car, Modifier.offset(side * 0.23f, side * if (foot) -0.02f else 0.04f).requiredSize(side * 1.42f, side))
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        scale(size.width / 400f, Offset.Zero) {
+            drawPath(octagon(Offset(200f, 200f), 196f), Z4.Line, style = Stroke(2f))
+            brackets()
+        }
+    }
+}
+private val DialShape = GenericShape { size, _ -> addPath(octagon(Offset(size.width / 2, size.height / 2), size.width * 0.49f)) }
+
+/** The whole car, with nothing behind it. The picture is lit brighter, because a black car would disappear into the black page. */
+@Composable
+fun CarCard(car: Car, modifier: Modifier) = BoxWithConstraints(modifier, Alignment.Center) {
+    val whole = ImageBitmap.imageResource(car.picture)
+    val drawn = with(LocalDensity.current) { maxWidth.roundToPx() }
+    val bitmap = remember(whole, drawn) { whole.halvedTo(drawn) }
+    Image(bitmap, "${car.color}, plate ${car.plate}", Modifier.fillMaxSize(), colorFilter = when (car) { Car.RED -> RedLight; Car.BLACK -> BlackLight; Car.G20 -> G20Light })
+    CarLights(car, Modifier.fillMaxSize())
+}
+
+/** Every colour times [gain], and [lift] of 255 more, which shows most in the darkest parts. */
+private fun light(gain: Float, lift: Float) = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(gain, 0f, 0f, 0f, lift, 0f, gain, 0f, 0f, lift, 0f, 0f, gain, 0f, lift, 0f, 0f, 0f, 1f, 0f)))
+private val BlackLight = light(1.7f, 22f)
+private val G20Light = light(1.4f, 14f) // its photo is lighter
+private val RedLight = light(1.25f, 0f)
+
+/** Halved until it is less than twice [width] pixels wide. Drawn small at once, the large picture would have jagged lines. */
+private fun ImageBitmap.halvedTo(width: Int): ImageBitmap {
+    var b = asAndroidBitmap()
+    while (width > 0 && b.width >= width * 2) b = Bitmap.createScaledBitmap(b, b.width / 2, b.height / 2, true)
+    return b.asImageBitmap()
+}
+
 // ---------- Oil alert
 
+/** In the same colours in every theme, so that it always looks like a warning. */
 @Composable
 fun AlertScreen(now: Readings, onDismiss: () -> Unit) {
     val compact = LocalCompact.current
-    Column(Modifier.fillMaxSize().background(Z4.Yellow), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(Z4.Warning), horizontalAlignment = Alignment.CenterHorizontally) {
         Hazard()
         Row(
             Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (compact) 48.dp else 56.dp),
@@ -216,7 +271,7 @@ fun AlertScreen(now: Readings, onDismiss: () -> Unit) {
                     color = Z4.Ground, lines = 3,
                 )
                 Spacer(Modifier.height(2.dp))
-                CutButton("Got it", Modifier.fillMaxWidth().height(if (compact) 80.dp else 104.dp), if (compact) 32 else 40, Z4.Ground, Z4.Yellow, 22.dp, onClick = onDismiss)
+                CutButton("Got it", Modifier.fillMaxWidth().height(if (compact) 80.dp else 104.dp), if (compact) 32 else 40, Z4.Ground, Z4.Warning, 22.dp, onClick = onDismiss)
             }
         }
         Hazard()
@@ -225,7 +280,7 @@ fun AlertScreen(now: Readings, onDismiss: () -> Unit) {
 
 @Composable
 private fun Hazard() = Canvas(Modifier.fillMaxWidth().height(if (LocalCompact.current) 44.dp else 84.dp).clipToBounds()) {
-    drawRect(Z4.Yellow, size = Size(size.width, size.height))
+    drawRect(Z4.Warning, size = Size(size.width, size.height))
     val step = 113.dp.toPx()
     var x = -size.height
     while (x < size.width) {

@@ -67,7 +67,7 @@ fun WeatherTile(w: Weather?, modifier: Modifier, low: Boolean = false) {
     Panel(modifier, if (compact) 14.dp else 20.dp) {
         Column(Modifier.fillMaxSize().padding(if (compact) 14.dp else 26.dp, if (compact) 12.dp else if (low) 14.dp else 22.dp), Arrangement.SpaceBetween) {
             Label(w?.text ?: "Weather", if (compact) 20 else 26)
-            if (w == null) Title(extras.weatherNote ?: "Finding weather", if (compact) 18 else 28, color = Z4.Cyan, lines = 3)
+            if (w == null) Title(extras.weatherNote ?: "Finding weather", if (compact) 18 else 28, color = Z4.Second, lines = 3)
             else Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Row {
                     Title(units.text(w.temperature, "°C", 0), if (compact) (if (low) 36 else 48) else if (low) 60 else 92, Modifier.alignByBaseline())
@@ -90,7 +90,7 @@ fun WeatherTile(w: Weather?, modifier: Modifier, low: Boolean = false) {
 private fun DrawScope.sky(sky: Sky, night: Boolean) {
     val s = size.minDimension
     fun sun(at: Offset, r: Float) {
-        val color = if (night) Z4.White else Z4.Yellow
+        val color = if (night) Z4.White else Z4.Main
         drawCircle(color, r, at)
         if (!night) repeat(8) { i -> rotate(i * 45f, at) { drawLine(color, at + Offset(0f, -r * 1.35f), at + Offset(0f, -r * 1.75f), s * 0.05f) } }
     }
@@ -105,14 +105,14 @@ private fun DrawScope.sky(sky: Sky, night: Boolean) {
         Sky.PARTLY -> { sun(Offset(s * 0.7f, s * 0.28f), s * 0.15f); cloud(Z4.White) }
         Sky.CLOUDY -> cloud(Z4.White)
         Sky.FOG -> for (i in 0..3) drawLine(Z4.White, Offset(s * 0.12f, s * (0.26f + i * 0.17f)), Offset(s * 0.88f, s * (0.26f + i * 0.17f)), s * 0.07f, StrokeCap.Round)
-        Sky.RAIN -> { cloud(Z4.White); for (i in 0..2) drawLine(Z4.Cyan, Offset(s * (0.34f + i * 0.18f), s * 0.77f), Offset(s * (0.28f + i * 0.18f), s * 0.95f), s * 0.06f, StrokeCap.Round) }
-        Sky.SNOW -> { cloud(Z4.White); for (i in 0..2) drawCircle(Z4.Cyan, s * 0.05f, Offset(s * (0.32f + i * 0.18f), s * (if (i == 1) 0.92f else 0.8f))) }
+        Sky.RAIN -> { cloud(Z4.White); for (i in 0..2) drawLine(Z4.Second, Offset(s * (0.34f + i * 0.18f), s * 0.77f), Offset(s * (0.28f + i * 0.18f), s * 0.95f), s * 0.06f, StrokeCap.Round) }
+        Sky.SNOW -> { cloud(Z4.White); for (i in 0..2) drawCircle(Z4.Second, s * 0.05f, Offset(s * (0.32f + i * 0.18f), s * (if (i == 1) 0.92f else 0.8f))) }
         Sky.STORM -> {
             cloud(Z4.White)
             drawPath(Path().apply {
                 moveTo(s * 0.54f, s * 0.6f); lineTo(s * 0.38f, s * 0.84f); lineTo(s * 0.5f, s * 0.84f); lineTo(s * 0.44f, s * 1.0f)
                 lineTo(s * 0.64f, s * 0.76f); lineTo(s * 0.52f, s * 0.76f); close()
-            }, Z4.Yellow)
+            }, Z4.Main)
         }
     }
 }
@@ -129,7 +129,7 @@ fun MusicControls(modifier: Modifier) {
             val button = Modifier.weight(1f).fillMaxHeight()
             val icon = if (compact) 24.dp else 38.dp
             IconButton("Previous song", button, icon, enabled = on, onClick = music::previous) { skip(-1f) }
-            IconButton("Play or pause", button, icon, Z4.Yellow, on, music::playOrPause) { playPause() }
+            IconButton("Play or pause", button, icon, Z4.Main, on, music::playOrPause) { playPause() }
             IconButton("Next song", button, icon, enabled = on, onClick = music::next) { skip(1f) }
         }
     }
@@ -142,6 +142,16 @@ fun MusicGauge(side: Dp) = Box(Modifier.size(side), Alignment.Center) {
         drawPath(frame, Z4.Face); drawPath(frame, Z4.Line, style = Stroke(2.dp.toPx()))
     }
     MusicControls(Modifier.size(side * 0.68f, side * 0.5f))
+}
+
+/** The fuel and the hybrid battery as numbers, in the frame of a dial. */
+@Composable
+fun FramedEnergy(live: Live, side: Dp) = Box(Modifier.size(side), Alignment.Center) {
+    Canvas(Modifier.fillMaxSize()) {
+        val frame = octagon(center, size.width * 0.49f)
+        drawPath(frame, Z4.Face); drawPath(frame, Z4.Line, style = Stroke(2.dp.toPx()))
+    }
+    EnergyControls(live, Modifier.size(side * 0.62f, side * 0.5f))
 }
 
 /** The car chosen in Settings. */
@@ -177,7 +187,7 @@ fun LevelControls(m: Metric, live: Live, modifier: Modifier, low: Boolean = fals
 
 fun levelColor(m: Metric, live: Live): Color {
     val tone = m.value(live)?.let { m.tone(it, live) }
-    return if (tone == Tone.BAD) Z4.Red else if (m == Metric.FUEL_LEVEL || tone == Tone.NORMAL) Z4.Yellow else Z4.Cyan
+    return if (tone == Tone.BAD) Z4.Red else if (m == Metric.FUEL_LEVEL || tone == Tone.NORMAL) Z4.Main else Z4.Second
 }
 
 fun Modifier.energyDescription(live: Live) = clearAndSetSemantics {
@@ -213,12 +223,13 @@ private fun DrawScope.fuelScale(fraction: Float, reserve: Float, color: Color) {
     val most = minOf(size.height, size.width * 0.34f)
     val step = size.width / CELLS
     val gap = step * 0.18f
+    val paint = barPaint(color)
     for (i in 0 until CELLS) {
         val h = most * (0.4f + 0.6f * i / (CELLS - 1))
         val at = Offset(i * step, size.height - h)
         drawRect(if ((i + 0.5f) / CELLS < reserve) Z4.RedZone else Z4.Track, at, Size(step - gap, h))
         val part = (fraction * CELLS - i).coerceIn(0f, 1f)
-        if (part > 0f) drawRect(color, at, Size((step - gap) * part, h))
+        if (part > 0f) drawRect(paint, at, Size((step - gap) * part, h))
     }
 }
 
@@ -231,13 +242,14 @@ private fun DrawScope.battery(fraction: Float, color: Color) {
     drawRoundRect(Z4.Grey, Offset(line / 2, top + line / 2), Size(w - line, h - line), CornerRadius(h * 0.12f), style = Stroke(line))
     drawRect(Z4.Grey, Offset(w, top + h * 0.3f), Size(pole * 0.8f, h * 0.4f))
     val edge = line * 2
+    val paint = barPaint(color)
     val step = (w - edge * 2 + step(w)) / CELLS
     for (i in 0 until CELLS) {
         val at = Offset(edge + i * step, top + edge)
         val cell = Size(step - step(w), h - edge * 2)
         drawRect(Z4.Track, at, cell)
         val part = (fraction * CELLS - i).coerceIn(0f, 1f)
-        if (part > 0f) drawRect(color, at, Size(cell.width * part, cell.height))
+        if (part > 0f) drawRect(paint, at, Size(cell.width * part, cell.height))
     }
 }
 
@@ -262,7 +274,7 @@ fun DrawScope.bolt(color: Color) {
     }, color)
 }
 
-/** Every gear, with the one in use on yellow. None is marked when the gear is not known. */
+/** Every gear, with the one in use highlighted. None is marked when the gear is not known. */
 @Composable
 fun GearControls(gear: Gear?, modifier: Modifier, oneRow: Boolean = false) {
     val compact = LocalCompact.current
@@ -274,7 +286,7 @@ fun GearControls(gear: Gear?, modifier: Modifier, oneRow: Boolean = false) {
         val head = if (oneRow || compact) 20 else 26
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Label("Gear", head)
-            if (lever != null) Box(Modifier.clip(CutShape(3.dp)).background(Z4.Cyan).padding(horizontal = if (oneRow) 8.dp else 10.dp)) { Title(if (gear?.manual == true) "M" else "A", head - 2, color = Z4.Ground) }
+            if (lever != null) Box(Modifier.clip(CutShape(3.dp)).background(Z4.Second).padding(horizontal = if (oneRow) 8.dp else 10.dp)) { Title(if (gear?.manual == true) "M" else "A", head - 2, color = Z4.Ground) }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
             val gap = if (oneRow) 2.dp else if (compact) 4.dp else 6.dp
@@ -290,7 +302,7 @@ fun GearControls(gear: Gear?, modifier: Modifier, oneRow: Boolean = false) {
                     Row(Modifier.fillMaxWidth().height(height), Arrangement.spacedBy(gap)) {
                         row.forEach { n ->
                             val on = n == gear?.number
-                            Box(Modifier.weight(if (on) wide else 1f).fillMaxHeight().clip(CutShape(if (oneRow) 3.dp else if (compact) 5.dp else 8.dp)).background(if (on) Z4.Yellow else Z4.Button), Alignment.Center) {
+                            Box(Modifier.weight(if (on) wide else 1f).fillMaxHeight().clip(CutShape(if (oneRow) 3.dp else if (compact) 5.dp else 8.dp)).fill(if (on) Z4.Main else Z4.Button), Alignment.Center) {
                                 Title(Gear.name(n), if (on && oneRow) minOf(height.value * 0.72f, text * 1.7f).toInt() else text, color = if (on) Z4.Ground else Z4.Grey)
                             }
                         }
@@ -302,7 +314,7 @@ fun GearControls(gear: Gear?, modifier: Modifier, oneRow: Boolean = false) {
     }
 }
 
-/** The kinds of driving mode, with the one in use on yellow. What tells it apart from others of its kind is in the heading. */
+/** The kinds of driving mode, with the one in use highlighted. What tells it apart from others of its kind is in the heading. */
 @Composable
 fun ModeControls(mode: DriveMode?, modifier: Modifier) {
     val compact = LocalCompact.current
@@ -310,7 +322,7 @@ fun ModeControls(mode: DriveMode?, modifier: Modifier) {
         modifier.clearAndSetSemantics { contentDescription = listOfNotNull("Drive mode", mode?.kind?.label, mode?.detail).joinToString() + if (mode == null) ", not known" else "" },
         Arrangement.spacedBy(if (compact) 6.dp else 12.dp),
     ) {
-        Label(mode?.detail ?: "Drive mode", if (compact) 20 else 26, color = if (mode?.detail == null) Z4.Grey else Z4.Cyan)
+        Label(mode?.detail ?: "Drive mode", if (compact) 20 else 26, color = if (mode?.detail == null) Z4.Grey else Z4.Second)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val gap = if (compact) 4.dp else 6.dp
             fun height(columns: Int) = (ModeKind.entries.size / columns).let { (maxHeight - gap * (it - 1)) / it }
@@ -321,7 +333,7 @@ fun ModeControls(mode: DriveMode?, modifier: Modifier) {
             if (text < 13) {
                 // Too small to read, so only the one in use.
                 val one = minOf(maxHeight.value * 0.6f, maxWidth.value / 5f, 40f).toInt()
-                Box(Modifier.fillMaxSize().clip(CutShape(8.dp)).background(if (mode?.kind == null) Z4.Button else Z4.Yellow), Alignment.Center) {
+                Box(Modifier.fillMaxSize().clip(CutShape(8.dp)).fill(if (mode?.kind == null) Z4.Button else Z4.Main), Alignment.Center) {
                     Title(mode?.kind?.label ?: "–", one, color = if (mode?.kind == null) Z4.Grey else Z4.Ground)
                 }
                 return@BoxWithConstraints
@@ -333,7 +345,7 @@ fun ModeControls(mode: DriveMode?, modifier: Modifier) {
                     Row(Modifier.fillMaxWidth().height(height), Arrangement.spacedBy(gap)) {
                         row.forEach { kind ->
                             val on = kind == mode?.kind
-                            Box(Modifier.weight(1f).fillMaxHeight().clip(CutShape(if (compact) 5.dp else 8.dp)).background(if (on) Z4.Yellow else Z4.Button), Alignment.Center) {
+                            Box(Modifier.weight(1f).fillMaxHeight().clip(CutShape(if (compact) 5.dp else 8.dp)).fill(if (on) Z4.Main else Z4.Button), Alignment.Center) {
                                 Title(kind.label, text, color = if (on) Z4.Ground else Z4.Grey)
                             }
                         }

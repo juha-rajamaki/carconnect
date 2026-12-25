@@ -17,14 +17,17 @@ The pictures show the simulated drive.
 
 ## 2. Settings
 
-Press the gear. The settings are on four tabs.
+Press the gear. The settings are on five tabs.
 
 - **Gauges** shows the grid of Daily, Sport and Track. Tap one to edit it. See [Change the gauges](#change-the-gauges).
+- **Theme** changes the background and all the colours of the app at once: **Race** (the original), **Orange**, **Green**, **Blue**, **Purple**, **Black and white**, **Forged carbon** and **Rainbow**. In Rainbow the scales have all the colours and the background slowly changes colour. Red always means a warning, and the full-screen oil warning looks the same in every theme.
 - **Car** only changes the picture, not the gauges. It offers the cars that have the engine you chose last: two Z4s for the N54, and the G20 for the B48. The headlights of the red Z4 and the G20 switch on when the car page opens.
 - **Adapter** chooses between the OBDLink CX and the MHD Wi-Fi adapter. The B48 works only with the CX. For the MHD, plug it in, switch the ignition on and join its Wi-Fi (the name starts with MHD) in Android's settings. If Android says the network has no internet, choose to stay connected. Close the MHD app first.
 - **Units** sets speed (km/h or mph), temperature (°C or °F), pressure (bar or psi) and fuel use (l/100 km, or miles per US or UK gallon). Trip distance and wind follow the speed. With mph, the acceleration time is 0–60 mph instead of 0–100 km/h.
 
 ![Settings](screenshots/settings.webp)
+
+![Themes](screenshots/themes.webp)
 ![Red car](screenshots/car-red.webp)
 
 ## 3. Daily
@@ -33,7 +36,7 @@ For calm driving: revs with the driving speed below them, battery, fuel and hybr
 
 ![Daily](screenshots/daily.webp)
 
-The yellow arrow beside the **Daily** button goes back to the car page. On a phone it is above that button.
+The arrow beside the **Daily** button goes back to the car page. On a phone it is above that button.
 
 ### Weather
 
@@ -49,7 +52,7 @@ This works the same way on Daily, Sport and Track. Each has its own grid, gauges
 
 1. Press the gear on the first page or the car page, and tap the page on the **Gauges** tab.
 2. Press **Grid** to choose where the gauges are. Your gauges move to the new grid.
-3. Tap a gauge and choose a new gauge from the list, which shows the value the car gives right now. The sign and the word under each name tell how the gauge looks in that place: for example **Dial**, **Number** or **Number and bar**. Boost is a dial in tiles too. If that gauge is already on the screen, the two change places. Music, G-force and Fuel and battery do not fit in the smallest places, so they are not listed there.
+3. Tap a gauge and choose a new gauge from the list, which shows the value the car gives right now. The sign and the word under each name tell how the gauge looks in that place: for example **Dial**, **Number** or **Number and bar**. Choose **Digital** for numbers or **Analog** for a round scale at the top of the list before you tap the gauge. The smallest places always show numbers, and music, weather, G-force, gear, driving mode and the car have only one look. If the gauge you choose is already on the screen, the two change places. Dials beside the big gauge are attached to it. Music, G-force and Fuel and battery do not fit in the smallest places, so they are not listed there.
 4. Press **Done**. **Reset all** in the list brings back the original grid and gauges.
 
 ![Editing](screenshots/edit.webp)
@@ -77,15 +80,15 @@ This works the same way on Daily, Sport and Track. Each has its own grid, gauges
 
 These gauges work with the 3 Series G20 and the OBDLink CX. They have not been tested on a car yet.
 
-- **Gear** shows P, R, N and all eight gears, with the one in use on yellow. The letter in the corner is A when the gearbox changes gear by itself (D and S) and M when you do.
+- **Gear** shows P, R, N and all eight gears, with the one in use highlighted. The letter in the corner is A when the gearbox changes gear by itself (D and S) and M when you do.
 - **Gear mode** shows only Auto or Manual.
-- **Drive mode** shows the mode chosen with the buttons in the car: Sport, Hybrid, Electric, Comfort, Eco Pro or Adaptive, with the one in use on yellow. A version of a mode, such as Individual, and Battery Control are named at the top. The app only shows the mode and cannot change it.
+- **Drive mode** shows the mode chosen with the buttons in the car: Sport, Hybrid, Electric, Comfort, Eco Pro or Adaptive, with the one in use highlighted. A version of a mode, such as Individual, and Battery Control are named at the top. The app only shows the mode and cannot change it.
 - **Hybrid battery** shows the charge of the 330e's drive battery, drawn as a battery that fills up. Other models show "–".
 - **Fuel and battery** shows both in one gauge: the fuel rises on the left side and the hybrid battery on the right.
 
 ### Car
 
-**Car** shows a picture of the car chosen on the **Car** tab of the settings. The headlights of the red Z4 and the G20 switch on when the page opens. It fits in every place of every grid.
+**Car** shows a picture of the car chosen on the **Car** tab of the settings. It shows the front of the car in the same frame as the dials, and the whole car in the smallest places. The headlights of the red Z4 and the G20 switch on when the page opens. It fits in every place of every grid.
 
 ### Save your own dashboards
 

@@ -6,18 +6,37 @@ enum class Place { MAIN, DIAL, NUMBER, TILE, SMALL }
 /** What a gauge looks like, for the list of gauges. */
 enum class Look(val label: String) { DIAL("Dial"), BAR("Number and bar"), NUMBER("Number"), LEVEL("Level"), LIST("List"), WORD("Word"), PICTURE("Picture"), BUTTONS("Buttons") }
 
-/** Boost is easier to follow on a dial than as a number with a bar, so it is a dial in a tile's place too. */
-fun Place.drawnFor(m: Metric) = if (this == Place.TILE && m == Metric.BOOST) Place.DIAL else this
+/** The user's choice for a gauge: numbers, or a round scale. */
+enum class Style(val label: String) { DIGITAL("Digital"), ANALOG("Analog") }
+
+/** False for gauges that have only one look. */
+val Metric.hasStyles get() = when (this) {
+    Metric.MUSIC, Metric.CAR, Metric.WEATHER, Metric.G_FORCE, Metric.GEAR, Metric.GEAR_MODE, Metric.DRIVE_MODE -> false
+    else -> true
+}
+
+private val Place.round get() = this == Place.MAIN || this == Place.DIAL
+
+/** What [m] is here until the user chooses. Boost and speed are easier to follow on a dial, so they are dials in a tile's place too. */
+fun Place.usualStyle(m: Metric) = if (round || this == Place.TILE && (m == Metric.BOOST || m == Metric.SPEED)) Style.ANALOG else Style.DIGITAL
+
+/** The kind of place [m] is drawn as: a dial can also be in the place of a tile or a number. The car has the frame of a dial. A small place has room only for a number. */
+fun Place.drawnFor(m: Metric, style: Style? = null) =
+    if (this != Place.SMALL && !round && (m == Metric.CAR || m.hasStyles && (style ?: usualStyle(m)) == Style.ANALOG)) Place.DIAL else this
+
+/** True for numbers in the frame of a dial. */
+fun Place.isDigitalDial(m: Metric, style: Style?) = round && m.hasStyles && style == Style.DIGITAL
 
 /** How [m] looks in this place. Must tell the same as what the gauge screens draw. */
-fun Place.look(m: Metric): Look {
-    val place = drawnFor(m)
-    val round = place == Place.MAIN || place == Place.DIAL
+fun Place.look(m: Metric, style: Style? = null): Look {
+    val place = drawnFor(m, style)
+    val round = place.round
     return when {
         m == Metric.MUSIC -> Look.BUTTONS
         m == Metric.CAR -> Look.PICTURE
         m == Metric.GEAR || m == Metric.DRIVE_MODE && place != Place.SMALL -> Look.LIST
         m.wordOnly -> Look.WORD
+        isDigitalDial(m, style) -> if (m == Metric.ENERGY) Look.LEVEL else Look.NUMBER
         round || m == Metric.G_FORCE -> Look.DIAL
         place == Place.SMALL -> Look.NUMBER
         m.isLevel || m == Metric.ENERGY -> Look.LEVEL
@@ -26,6 +45,12 @@ fun Place.look(m: Metric): Look {
         else -> Look.BAR
     }
 }
+
+/** From the middle of a dial to the upright side of its eight-sided frame, compared to the size of the dial. */
+private const val HALF_FRAME = 0.453f
+
+/** A dial that is moved sideways by [shift] from the middle of its place and has the size [side]. */
+data class Attached(val shift: Float, val side: Float)
 
 /** A place in a grid of 12 columns and 12 rows. */
 data class Cell(val place: Place, val x: Float, val y: Float, val w: Float, val h: Float)
@@ -84,10 +109,37 @@ enum class Grid(val title: String, val cells: List<Cell>, private val phoneCells
     /** The places on this kind of screen, each with its number. */
     fun shown(phone: Boolean): List<Pair<Int, Cell>> = (if (phone) phoneCells else cells).mapIndexedNotNull { i, c -> c?.let { i to it } }
 
+    /**
+     * The size and move of the dial in place number [slot], when it is beside the main dial: attached to it, as in the triple gauge,
+     * and as large as fits in its rows. Null for anything else. [column] and [row] are the size of a cell, and [gap] is the space between places.
+     */
+    fun attached(slot: Int, metric: Metric, column: Float, row: Float, gap: Float, style: Style? = null): Attached? {
+        val c = cells[slot]
+        val main = cells.firstOrNull { it.place == Place.MAIN }
+        if (main == null || this == TWIN || c.place.drawnFor(metric, style) != Place.DIAL) return null
+        if (c.y >= main.y + main.h || c.y + c.h <= main.y) return null // below or above it
+        val right = c.x == main.x + main.w
+        if (!right && c.x + c.w != main.x) return null
+        fun side(of: Cell) = minOf(of.w * column, of.h * row) - gap
+        val dx = kotlin.math.abs(c.x + c.w / 2 - main.x - main.w / 2) * column
+        val dy = kotlin.math.abs(c.y + c.h / 2 - main.y - main.h / 2) * row
+        // How far the middles are when the frames touch with their upright or their slanted sides. A little less hides the seam, but not the scale.
+        fun touch(side: Float): Float {
+            val reach = (side(main) + side) * HALF_FRAME - side * 0.02f
+            return minOf(reach, reach * 1.4142f - dy)
+        }
+        // The frame may fill the height of the place, but not go past its outer edge.
+        val outer = dx + (c.w * column - gap) / 2
+        val least = side(c)
+        val most = maxOf(least, (c.h * row - gap) / (2 * HALF_FRAME))
+        val size = (0..20).map { most + (least - most) * it / 20 }.firstOrNull { touch(it) + it * HALF_FRAME <= outer } ?: least
+        return Attached((dx - touch(size)).coerceAtLeast(0f) * if (right) -1 else 1, size)
+    }
+
     /** How [metric] looks in place number [slot]. A phone's low places have room for the driving mode in use, but not for the list of modes. */
-    fun look(slot: Int, metric: Metric, phone: Boolean): Look {
+    fun look(slot: Int, metric: Metric, phone: Boolean, style: Style? = null): Look {
         val low = phone && cells[slot].h < if (revBar) 6.1f else 5.6f
-        return if (low && metric == Metric.DRIVE_MODE) Look.WORD else cells[slot].place.look(metric)
+        return if (low && metric == Metric.DRIVE_MODE) Look.WORD else cells[slot].place.look(metric, style)
     }
 
     fun fits(slot: Int, metric: Metric) = metric.small || cells[slot].place != Place.SMALL

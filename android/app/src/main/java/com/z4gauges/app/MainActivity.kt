@@ -64,7 +64,7 @@ import com.z4gauges.app.ui.NameScreen
 import com.z4gauges.app.ui.PickScreen
 import com.z4gauges.app.ui.ReportScreen
 import com.z4gauges.app.ui.SettingsScreen
-import com.z4gauges.app.ui.carbon
+import com.z4gauges.app.ui.PageBackdrop
 
 class MainActivity : ComponentActivity() {
     private var splashGone by mutableStateOf(Build.VERSION.SDK_INT < 31)
@@ -101,7 +101,8 @@ class MainActivity : ComponentActivity() {
  */
 @Composable
 fun GaugeApp(vm: GaugeViewModel = viewModel()) {
-    BoxWithConstraints(Modifier.fillMaxSize().carbon()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        PageBackdrop()
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         // By shape and not by dp, so the screen zoom setting cannot switch a small tablet to the phone layout.
@@ -162,7 +163,7 @@ private fun Screens(vm: GaugeViewModel) {
     CompositionLocalProvider(LocalExtras provides extras, LocalUnits provides vm.units, LocalCar provides vm.shownCar) { when {
         vm.screen == Screen.ENGINE -> EngineScreen(safe, onSettings = vm::openSettings, onConnect = { vm.choose(it); connectCar() })
         // The oil alert and the car check report come before settings and the connection screen.
-        vm.screen == Screen.SETTINGS && step == null && !vm.alert && report == null -> SettingsScreen(safe, vm.settingsTab, { vm.settingsTab = it }, vm.cars, vm.shownCar, vm::choose, vm.units, vm::use, vm.adapter, vm::use, vm::gridOf, vm::editGauges, vm::closeSettings)
+        vm.screen == Screen.SETTINGS && step == null && !vm.alert && report == null -> SettingsScreen(safe, vm.settingsTab, { vm.settingsTab = it }, vm.cars, vm.shownCar, vm::choose, vm.units, vm::use, vm.adapter, vm::use, vm::use, vm::gridOf, vm::editGauges, vm::closeSettings)
         vm.screen == Screen.CONNECT && !vm.alert && report == null -> ConnectScreen(
             safe, vm.engine, vm.shownCar, vm.adapter, vm.connection, vm.opened, onSettings = vm::openSettings, onRetry = { if (vm.simulated) vm.connect(simulate = true) else connectCar() },
             onSimulate = { vm.connect(simulate = true) }, onOpen = vm::openGauges,

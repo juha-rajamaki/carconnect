@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +37,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -59,16 +60,17 @@ import com.z4gauges.app.data.Grid
 import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.Origin
 import com.z4gauges.app.data.Place
-import com.z4gauges.app.data.drawnFor
 import com.z4gauges.app.data.Tone
-import kotlinx.coroutines.delay
+import com.z4gauges.app.data.drawnFor
+import com.z4gauges.app.data.isDigitalDial
 import java.util.Date
+import kotlinx.coroutines.delay
 
 private fun Tone.color(big: Boolean) = when (this) {
     Tone.BAD -> Z4.Red
-    Tone.COLD -> Z4.Cyan
-    Tone.INFO -> if (big) Z4.Yellow else Z4.Cyan
-    Tone.NORMAL -> Z4.Yellow
+    Tone.COLD -> Z4.Second
+    Tone.INFO -> if (big) Z4.Main else Z4.Second
+    Tone.NORMAL -> Z4.Main
 }
 
 /** [size], or less when the text would be wider than [width]. */
@@ -78,10 +80,11 @@ private fun fitted(text: String, size: Int, width: Float): Int {
 }
 
 @Composable
-private fun MetricGauge(m: Metric, live: Live, side: Dp, textSize: Int, foot: Boolean = false) {
+private fun MetricGauge(m: Metric, live: Live, side: Dp, textSize: Int, foot: Boolean = false, digital: Boolean = false) {
     if (m == Metric.G_FORCE) { GForce(live, side); return }
     if (m == Metric.MUSIC) { MusicGauge(side); return }
     if (m == Metric.GEAR) { GearGauge(live.now.gear, side); return }
+    if (m == Metric.ENERGY && digital) { FramedEnergy(live, side); return }
     if (m == Metric.ENERGY) { EnergyGauge(live, side, foot); return }
     if (m == Metric.DRIVE_MODE) { ModeGauge(live.now.mode, side); return }
     val v = m.value(live)
@@ -91,11 +94,12 @@ private fun MetricGauge(m: Metric, live: Live, side: Dp, textSize: Int, foot: Bo
     Gauge(
         m.heading(live), text, dial.unit, if (m.wordOnly) null else v?.let(dial::fraction), m.scale(units), m.segments(units), if (v == null) Z4.Grey else m.tone(v, live).color(big = true),
         // At idle the revs have three numbers. They keep the size of four, so that they do not push the name into the scale.
-        side, fitted(if (m == Metric.RPM) text.padStart(4, '0') else text, textSize, side.value * 0.46f), redFrom = m.redFrom?.let(dial::fraction),
+        side, fitted(if (m == Metric.RPM) text.padStart(4, '0') else text, textSize, side.value * if (digital) 0.74f else 0.46f), redFrom = m.redFrom?.let(dial::fraction),
         // While editing, the "Change" sign is there.
         second = if (m == Metric.RPM && LocalLive.current) Metric.SPEED.text(live.now.speed, units = units) to units.name(Metric.SPEED.unit) else null,
         foot = foot, lowTo = if (m == Metric.FUEL_LEVEL) dial.fraction(live.lowFuel) else null,
         sign = if (!m.isLevel || !LocalLive.current) null else if (m == Metric.HYBRID) DrawScope::bolt else DrawScope::pump,
+        digital = digital,
     )
 }
 
@@ -184,7 +188,7 @@ private fun MetricNumber(m: Metric, live: Live, width: Float, textSize: Int) {
 private fun Stat(m: Metric, live: Live, width: Float) {
     val v = m.value(live)
     val units = LocalUnits.current
-    val color = if (v != null && m.tone(v, live) == Tone.BAD) Z4.Red else if (m == Metric.LAUNCH && live.timerDone) Z4.Yellow else Z4.White
+    val color = if (v != null && m.tone(v, live) == Tone.BAD) Z4.Red else if (m == Metric.LAUNCH && live.timerDone) Z4.Main else Z4.White
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Label(m.heading(live), 20)
         Row {
@@ -211,13 +215,13 @@ private fun Slot(editor: DashboardEditor, slot: Int, modifier: Modifier, sign: S
     val shape = CutShape(if (sign == Sign.NONE) 8.dp else if (compact) 14.dp else 20.dp)
     Box(
         modifier.clip(shape).clickable(onClickLabel = "Change this gauge", role = Role.Button) { editor.go(EditStep.Pick(slot)) }
-            .border(if (sign == Sign.NONE) 2.dp else 3.dp, Z4.Cyan, shape),
+            .border(if (sign == Sign.NONE) 2.dp else 3.dp, Z4.Second, shape),
         Alignment.CenterStart,
     ) {
         CompositionLocalProvider(LocalLive provides false, content = content)
         if (sign != Sign.NONE) Box(
             (if (sign == Sign.MIDDLE) Modifier.padding(bottom = if (compact) 22.dp else 34.dp) else Modifier.fillMaxWidth())
-                .align(Alignment.BottomCenter).background(Z4.Cyan).padding(24.dp, if (compact) 3.dp else 9.dp),
+                .align(Alignment.BottomCenter).background(Z4.Second).padding(24.dp, if (compact) 3.dp else 9.dp),
             Alignment.Center,
         ) { Title("Change", if (compact) 17 else 24, color = Z4.Ground) }
     }
@@ -262,9 +266,9 @@ fun GaugeScreen(live: Live, screen: Screen, editor: DashboardEditor, source: Str
         if (top) Row(Modifier.fillMaxWidth().height(56.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 if (editing) {
-                    Title("Editing", 28); Title(editor.shown.name, 28, color = Z4.Yellow)
-                    Label("Tap a gauge to change it", 24, Modifier.padding(start = 14.dp), Z4.Cyan)
-                } else UnitText(problem ?: source, 20, color = if (problem == null) Z4.Cyan else Z4.Red)
+                    Title("Editing", 28); Title(editor.shown.name, 28, color = Z4.Main)
+                    Label("Tap a gauge to change it", 24, Modifier.padding(start = 14.dp), Z4.Second)
+                } else UnitText(problem ?: source, 20, color = if (problem == null) Z4.Second else Z4.Red)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (editing) 12.dp else 32.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (editing) {
@@ -285,7 +289,7 @@ fun GaugeScreen(live: Live, screen: Screen, editor: DashboardEditor, source: Str
     }
 }
 
-private fun revColor(rpm: Float) = if (rpm > 6600f) Z4.Red else Z4.Yellow
+private fun revColor(rpm: Float) = if (rpm > 6600f) Z4.Red else Z4.Main
 
 /** Lies on top of a page until it is tapped. */
 @Composable
@@ -309,7 +313,7 @@ private fun Problem(text: String, height: Dp, size: Int) = Box(Modifier.fillMaxW
 }
 
 @Composable
-private fun ResetButton(reset: () -> Unit) = CutButton("Reset peaks", Modifier.size(182.dp, 56.dp), 22, Z4.Cyan, Z4.Ground, 12.dp, onClick = reset)
+private fun ResetButton(reset: () -> Unit) = CutButton("Reset peaks", Modifier.size(182.dp, 56.dp), 22, Z4.Second, Z4.Ground, 12.dp, onClick = reset)
 
 /** The revs across the top of a tablet. */
 @Composable
@@ -336,8 +340,15 @@ private fun Places(live: Live, editor: DashboardEditor, problem: String?, gap: D
     val board = editor.shown
     board.grid.shown(LocalCompact.current).forEach { (slot, c) ->
         key(slot) {
-            Box(Modifier.offset(column * c.x, row * c.y).zIndex(if (c.place == Place.MAIN) 1f else 0f)) {
-                PlacedGauge(live, editor, slot, board.gauges[slot], c.place, problem, column * c.w - gap, row * c.h - gap)
+            // While editing every dial is in its own place, so that the main one does not take its taps.
+            val m = board.gauges[slot]
+            val width = column * c.w - gap
+            val height = row * c.h - gap
+            val attached = if (editor.step != null) null else board.grid.attached(slot, m, column.value, row.value, gap.value, board.styles[m])
+            val w = attached?.side?.dp ?: width
+            val h = attached?.side?.dp ?: height
+            Box(Modifier.offset(column * c.x + (width - w) / 2 + (attached?.shift ?: 0f).dp, row * c.y + (height - h) / 2).zIndex(if (c.place == Place.MAIN) 1f else 0f)) {
+                PlacedGauge(live, editor, slot, m, c.place, problem, w, h)
             }
         }
     }
@@ -345,17 +356,19 @@ private fun Places(live: Live, editor: DashboardEditor, problem: String?, gap: D
 
 @Composable
 private fun PlacedGauge(live: Live, editor: DashboardEditor, slot: Int, m: Metric, cell: Place, problem: String?, width: Dp, height: Dp) {
-    val place = cell.drawnFor(m)
+    val style = editor.shown.styles[m]
+    val place = cell.drawnFor(m, style)
+    val digital = cell.isDigitalDial(m, style)
     val compact = LocalCompact.current
     val all = Modifier.size(width, height)
-    // The car stands on the page itself, without the frame of a gauge.
     if (m == Metric.CAR) {
-        val round = place == Place.MAIN || place == Place.DIAL
+        val round = place != Place.SMALL
         val side = minOf(width, height)
         Box(all, Alignment.Center) {
-            Slot(editor, slot, if (round) Modifier.size(side) else all, if (round) Sign.MIDDLE else if (place == Place.SMALL) Sign.NONE else Sign.BAR) {
-                // Its own layer, so that it is not drawn again with every reading. In a low place the slab is no wider than the car needs.
-                Box(Modifier.fillMaxSize(), Alignment.Center) { CarPicture(LocalCar.current, Modifier.fillMaxHeight().width(if (round) side else minOf(width, height / 0.46f)).graphicsLayer()) }
+            Slot(editor, slot, if (round) Modifier.size(side) else all, if (round) Sign.MIDDLE else Sign.NONE) {
+                // Its own layer, so that it is not drawn again with every reading.
+                val layer = Modifier.fillMaxSize().graphicsLayer()
+                if (round) FramedCar(LocalCar.current, side, layer, foot = place == Place.MAIN) else CarCard(LocalCar.current, layer)
             }
             if (place == Place.MAIN && editor.step == null) StatusFoot(live.now[Channel.OIL], problem, side, live.fuelIsLow)
         }
@@ -365,7 +378,7 @@ private fun PlacedGauge(live: Live, editor: DashboardEditor, slot: Int, m: Metri
         Place.MAIN, Place.DIAL -> Box(all, Alignment.Center) {
             val side = minOf(width, height)
             val foot = place == Place.MAIN && editor.step == null
-            Slot(editor, slot, Modifier.size(side), Sign.MIDDLE) { MetricGauge(m, live, side, (side.value * if (place == Place.MAIN) 0.247f else if (side < SMALL_DIAL) 0.23f else 0.165f).toInt(), foot) }
+            Slot(editor, slot, Modifier.size(side), Sign.MIDDLE) { MetricGauge(m, live, side, (side.value * if (digital) 0.28f else if (place == Place.MAIN) 0.247f else if (side < SMALL_DIAL) 0.23f else 0.165f).toInt(), foot, digital) }
             if (foot) StatusFoot(live.now[Channel.OIL], problem, side, live.fuelIsLow)
         }
         Place.NUMBER -> Slot(editor, slot, all) {
@@ -385,7 +398,7 @@ private fun PlacedGauge(live: Live, editor: DashboardEditor, slot: Int, m: Metri
 }
 
 @Composable
-private fun DoneButton(editor: DashboardEditor, modifier: Modifier, size: Int) = CutButton("Done", modifier, size, Z4.Yellow, Z4.Ground, 12.dp) { editor.done() }
+private fun DoneButton(editor: DashboardEditor, modifier: Modifier, size: Int) = CutButton("Done", modifier, size, Z4.Main, Z4.Ground, 12.dp) { editor.done() }
 
 @Composable
 private fun BoardsButton(editor: DashboardEditor, modifier: Modifier, size: Int) = CutButton("Dashboards", modifier, size, corner = 12.dp) { editor.go(EditStep.Boards()) }
@@ -422,7 +435,7 @@ private fun GForce(live: Live, side: Dp) {
         val c = size.width / 2
         val g = size.width * 120f / 340f
         val u = size.width / 340f
-        val grid = Color(0xFF45454B)
+        val grid = lerp(Z4.Line, Z4.White, 0.05f)
         val frame = octagon(center, c * 0.98f)
         drawPath(frame, Z4.Face)
         drawPath(frame, Z4.Line, style = Stroke(2 * u))
@@ -436,13 +449,13 @@ private fun GForce(live: Live, side: Dp) {
         }
         fun at(p: Pair<Float, Float>) = Offset(c + p.first * g, c + p.second * g)
         val trail = Path().apply { live.trail.forEachIndexed { i, p -> at(p).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } } }
-        drawPath(trail, Z4.Cyan, style = Stroke(5 * u, join = StrokeJoin.Round))
+        drawPath(trail, Z4.Second, style = Stroke(5 * u, join = StrokeJoin.Round))
         val dot = at(live.now.gLateral to live.now.gForward)
         fun diamond(r: Float) = Path().apply {
             moveTo(dot.x, dot.y - r); lineTo(dot.x + r, dot.y); lineTo(dot.x, dot.y + r); lineTo(dot.x - r, dot.y); close()
         }
-        drawPath(diamond(26 * u), Z4.Yellow.copy(alpha = 0.2f))
-        drawPath(diamond(16 * u), Z4.Yellow)
+        drawPath(diamond(26 * u), Z4.Main.copy(alpha = 0.2f))
+        drawPath(diamond(16 * u), Z4.Main)
     }
 }
 
@@ -451,7 +464,7 @@ fun DataScreen(live: Live, modifier: Modifier, action: String, onAction: () -> U
     if (LocalCompact.current) {
         PhoneFrame(modifier, Screen.DATA, open) {
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
-                Title("All readings", 24, color = Z4.Yellow)
+                Title("All readings", 24, color = Z4.Main)
                 Table(live, Modifier.weight(1f).fillMaxWidth(), false, 46.dp, 21, action, onAction)
             }
         }
@@ -459,7 +472,7 @@ fun DataScreen(live: Live, modifier: Modifier, action: String, onAction: () -> U
     }
     Column(modifier.padding(24.dp, 20.dp), Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Title("All readings", 32, color = Z4.Yellow)
+            Title("All readings", 32, color = Z4.Main)
             CutButton(action, Modifier.width(190.dp).fillMaxHeight(), 22, corner = 12.dp, onClick = onAction)
         }
         Table(live, Modifier.weight(1f).fillMaxWidth(), true, 46.dp, 24)
@@ -481,7 +494,7 @@ private fun Table(live: Live, modifier: Modifier, withOrigin: Boolean, rowHeight
         Line(
             listOf(head("Reading", TextAlign.Start), head("Now", TextAlign.End), head("Lowest", TextAlign.End), head("Highest", TextAlign.End)) +
                 if (withOrigin) listOf(head("Source", TextAlign.Start)) else emptyList(),
-            Modifier.background(Z4.Yellow),
+            Modifier.fill(Z4.Main),
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Channel.entries.forEach { c ->
@@ -492,11 +505,11 @@ private fun Table(live: Live, modifier: Modifier, withOrigin: Boolean, rowHeight
                 Line(
                     listOf<@Composable (Modifier) -> Unit>(
                         { Label(c.label, size, it, Z4.White) },
-                        { Title(c.format(live.now[c], units), size, it, if (check) Z4.White else Z4.Yellow, TextAlign.End) },
+                        { Title(c.format(live.now[c], units), size, it, if (check) Z4.White else Z4.Main, TextAlign.End) },
                         side(range?.low), side(range?.high),
-                    ) + if (withOrigin) listOf<@Composable (Modifier) -> Unit>({ Label(c.origin.label, size - 1, it, if (check) Z4.Cyan else Z4.Grey) }) else emptyList(),
+                    ) + if (withOrigin) listOf<@Composable (Modifier) -> Unit>({ Label(c.origin.label, size - 1, it, if (check) Z4.Second else Z4.Grey) }) else emptyList(),
                 )
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2A2A2F)))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Z4.Track))
             }
             if (action != null) CutButton(action, Modifier.padding(24.dp, 12.dp).fillMaxWidth().height(56.dp), 22, onClick = onAction)
         }
@@ -507,7 +520,7 @@ private fun Table(live: Live, modifier: Modifier, withOrigin: Boolean, rowHeight
 fun ReportScreen(report: String, modifier: Modifier, onShare: () -> Unit, onClose: () -> Unit) {
     val compact = LocalCompact.current
     Column(modifier.padding(if (compact) 12.dp else 24.dp), Arrangement.spacedBy(if (compact) 8.dp else 16.dp)) {
-        Title("Car check", if (compact) 28 else 40, color = Z4.Yellow)
+        Title("Car check", if (compact) 28 else 40, color = Z4.Main)
         Panel(Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (compact) 16.dp else 26.dp)) {
                 report.trim().lines().forEach { Label(it, if (compact) 18 else 22, color = Z4.White, lines = 6) }
@@ -515,7 +528,7 @@ fun ReportScreen(report: String, modifier: Modifier, onShare: () -> Unit, onClos
         }
         Row(Modifier.fillMaxWidth().height(if (compact) 60.dp else 76.dp), Arrangement.spacedBy(12.dp)) {
             CutButton("Close", Modifier.weight(1f).fillMaxHeight(), 26, onClick = onClose)
-            CutButton("Share", Modifier.weight(1f).fillMaxHeight(), 26, Z4.Yellow, Z4.Ground, onClick = onShare)
+            CutButton("Share", Modifier.weight(1f).fillMaxHeight(), 26, Z4.Main, Z4.Ground, onClick = onShare)
         }
     }
 }
