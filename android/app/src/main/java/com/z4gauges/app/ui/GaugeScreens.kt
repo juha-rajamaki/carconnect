@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -352,7 +353,10 @@ private fun PlacedGauge(live: Live, editor: DashboardEditor, slot: Int, m: Metri
         val round = place == Place.MAIN || place == Place.DIAL
         val side = minOf(width, height)
         Box(all, Alignment.Center) {
-            Slot(editor, slot, if (round) Modifier.size(side) else all, if (round) Sign.MIDDLE else if (place == Place.SMALL) Sign.NONE else Sign.BAR) { CarPicture(LocalCar.current, Modifier.fillMaxSize()) }
+            Slot(editor, slot, if (round) Modifier.size(side) else all, if (round) Sign.MIDDLE else if (place == Place.SMALL) Sign.NONE else Sign.BAR) {
+                // Its own layer, so that it is not drawn again with every reading. In a low place the slab is no wider than the car needs.
+                Box(Modifier.fillMaxSize(), Alignment.Center) { CarPicture(LocalCar.current, Modifier.fillMaxHeight().width(if (round) side else minOf(width, height / 0.46f)).graphicsLayer()) }
+            }
             if (place == Place.MAIN && editor.step == null) StatusFoot(live.now[Channel.OIL], problem, side, live.fuelIsLow)
         }
         return
