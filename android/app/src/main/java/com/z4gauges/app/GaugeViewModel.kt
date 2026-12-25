@@ -121,9 +121,10 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         FuelUnit.entries.find { it.name == settings.getString("fuel", null) } ?: FuelUnit.LITRES,
     ))
         private set
-    /** The user's own text on the gauge pages. Remembered between starts. */
-    var ownText by mutableStateOf(Dashboard.cleanName(settings.getString("text", null).orEmpty()).trim())
-        private set
+    /** What the user has written for the gauge pages, or null when nothing yet. Remembered between starts. */
+    private var written by mutableStateOf(settings.getString("text", null)?.let { Dashboard.cleanName(it).trim() })
+    /** The text on the gauge pages: the engine until the user writes another. */
+    val ownText get() = written ?: engine.code
     /** The adapter in the car. Remembered between starts. */
     var adapter by mutableStateOf(Adapter.entries.find { it.name == settings.getString("adapter", null) } ?: Adapter.CX)
         private set
@@ -197,8 +198,9 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun write(text: String) {
-        ownText = Dashboard.cleanName(text).trim()
-        settings.edit().putString("text", ownText).apply()
+        // The name of the engine is the default, which follows the choice of the engine.
+        written = Dashboard.cleanName(text).trim().takeIf { it != engine.code }
+        settings.edit().putString("text", written).apply()
     }
 
     fun use(choice: Theme) {

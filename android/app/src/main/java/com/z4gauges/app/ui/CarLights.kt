@@ -31,22 +31,29 @@ import com.z4gauges.app.data.Car
  */
 @Composable
 fun CarLights(car: Car, modifier: Modifier) = when (car) {
-    Car.RED -> RedCarLights(modifier)
+    Car.RED -> Z4Lights(RedLamps, modifier)
     Car.G20 -> G20Lights(modifier)
-    Car.BLACK -> Unit // its picture already has the lights on
+    Car.BLACK -> Z4Lights(BlackLamps, modifier)
 }
 
-// ---------- The red car: ordinary bulbs. Everything below is in pixels of z4_car_red.webp.
+// ---------- The Z4s: ordinary bulbs
 
-private val RED_SIZE = Size(1708f, 733f)
-private val INNER_LAMP = Offset(451f, 407f)
-private val OUTER_LAMP = Offset(529f, 400f)
-private val RING = Size(32f, 48f)
+/** The headlight of a Z4, in pixels of its picture, which is [size] large. [glass] is its outline and [ground] where its light falls. */
+private class Lamps(val size: Size, val inner: Offset, val outer: Offset, val ring: Size, val ground: Offset, val glass: FloatArray)
+
+private val RedLamps = Lamps(
+    Size(1712f, 736f), Offset(451f, 407f), Offset(529f, 400f), Size(32f, 48f), Offset(250f, 700f),
+    floatArrayOf(357f, 443f, 390f, 388f, 440f, 359f, 515f, 362f, 565f, 355f, 628f, 343f, 688f, 351f, 647f, 383f, 602f, 412f, 560f, 428f, 460f, 435f),
+)
+private val BlackLamps = Lamps(
+    Size(1732f, 745f), Offset(473f, 408f), Offset(556f, 402f), Size(33f, 49f), Offset(259f, 700f),
+    floatArrayOf(374f, 447f, 409f, 389f, 462f, 357f, 541f, 360f, 598f, 353f, 665f, 342f, 722f, 350f, 682f, 390f, 636f, 415f, 598f, 430f, 495f, 443f),
+)
 private val Bulb = Color(0xFFFFB35C)
 private val Lit = Color(0xFFFFF3DC)
 
 @Composable
-private fun RedCarLights(modifier: Modifier) {
+private fun Z4Lights(lamps: Lamps, modifier: Modifier) {
     val rings = remember { Animatable(0f) }
     val beam = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -60,32 +67,27 @@ private fun RedCarLights(modifier: Modifier) {
             0.3f at 430 using FastOutSlowInEasing
         })
     }
-    val glass = remember {
-        Path().apply {
-            moveTo(357f, 443f); lineTo(390f, 388f); lineTo(440f, 359f); lineTo(515f, 362f); lineTo(565f, 355f); lineTo(628f, 343f)
-            lineTo(688f, 351f); lineTo(647f, 383f); lineTo(602f, 412f); lineTo(560f, 428f); lineTo(460f, 435f); close()
-        }
-    }
+    val glass = remember(lamps) { shape(*lamps.glass) }
     Canvas(modifier) {
         val r = rings.value
         val b = beam.value
         if (r == 0f) return@Canvas
         // Same place and size as the picture: whole, in the middle.
-        val s = minOf(size.width / RED_SIZE.width, size.height / RED_SIZE.height)
+        val s = minOf(size.width / lamps.size.width, size.height / lamps.size.height)
         withTransform({
-            translate((size.width - RED_SIZE.width * s) / 2, (size.height - RED_SIZE.height * s) / 2)
+            translate((size.width - lamps.size.width * s) / 2, (size.height - lamps.size.height * s) / 2)
             scale(s, s, Offset.Zero)
         }) {
             // Bulbs are orange when they start to glow.
             val ring = lerp(Bulb, Lit, r)
-            clipPath(glass) { glow(Offset(500f, 402f), 190f, ring, 0.22f * r + 0.06f * b, 0.55f) }
-            for (lamp in listOf(INNER_LAMP, OUTER_LAMP)) {
+            clipPath(glass) { glow((lamps.inner + lamps.outer) / 2f, 190f, ring, 0.22f * r + 0.06f * b, 0.55f) }
+            for (lamp in listOf(lamps.inner, lamps.outer)) {
                 glow(lamp, 46f, ring, 0.35f * r, 1.3f)
-                ellipse(lamp, RING, ring, 0.35f * r, 9f)
-                ellipse(lamp, RING, ring, r, 3.5f)
+                ellipse(lamp, lamps.ring, ring, 0.35f * r, 9f)
+                ellipse(lamp, lamps.ring, ring, r, 3.5f)
             }
             if (b == 0f) return@withTransform
-            for ((lamp, power) in listOf(INNER_LAMP to 0.8f, OUTER_LAMP to 1f)) {
+            for ((lamp, power) in listOf(lamps.inner to 0.8f, lamps.outer to 1f)) {
                 glow(lamp, 210f * power, Lit, 0.24f * b, 0.8f)
                 glow(lamp, 40f * power, Color.White, 0.6f * b, 1.4f)
                 glow(lamp, 19f, Color.White, b, 1.4f)
@@ -93,7 +95,7 @@ private fun RedCarLights(modifier: Modifier) {
                 glow(lamp, 330f * power, Lit, 0.55f * b, 0.022f)
             }
             // Light on the ground in front of the car
-            glow(Offset(250f, 700f), 420f, Lit, 0.26f * b, 0.13f)
+            glow(lamps.ground, 420f, Lit, 0.26f * b, 0.13f)
         }
     }
 }
@@ -101,10 +103,10 @@ private fun RedCarLights(modifier: Modifier) {
 // ---------- The G20: LEDs, which are white at once. Everything below is in pixels of the original 1808x870 photo.
 
 /** The part of the photo that g20_car_black.webp has. */
-private val G20_CORNER = Offset(42f, 50f)
-private val G20_SIZE = Size(1739f, 792f)
+private val G20_CORNER = Offset(42f, 44f)
+private val G20_SIZE = Size(1743f, 800f)
 private val Led = Color(0xFFEAF3FF)
-private val NEAR_LAMPS = listOf(Offset(474f, 511f), Offset(576f, 507f))
+private val NEAR_LAMPS = listOf(Offset(478f, 513f), Offset(580f, 506f))
 
 private fun shape(vararg p: Float) = Path().apply {
     moveTo(p[0], p[1])
@@ -129,14 +131,15 @@ private fun G20Lights(modifier: Modifier) {
     // The light strip goes around the whole lamp. Of the lamp on the other side only a corner is seen.
     val near = remember {
         shape(
-            392f, 507f, 560f, 483f, 650f, 471f, 682f, 473f, 692f, 477f, 676f, 495f, 655f, 511f, 630f, 526f, 600f, 539f, 560f, 549f, 507f, 553f,
-            500f, 540f, 478f, 539f, 462f, 549f, 450f, 555f, 383f, 555f, 390f, 550f, 448f, 549f, 475f, 535f, 508f, 535f, 514f, 547f, 560f, 543f,
-            600f, 530f, 640f, 508f, 652f, 495f, 661f, 481f, 655f, 479f, 580f, 488f, 500f, 500f, 394f, 510f,
+            392f, 505f, 420f, 500f, 480f, 491f, 540f, 482f, 600f, 475f, 648f, 470f, 682f, 471f, 697f, 476f, 688f, 486f, 677f, 496f, 664f, 508f,
+            648f, 519f, 624f, 532f, 600f, 541f, 564f, 549f, 510f, 553f, 503f, 540f, 480f, 540f, 468f, 546f, 454f, 555f, 388f, 555f, 394f, 551f,
+            444f, 548f, 456f, 545f, 476f, 536f, 512f, 534f, 518f, 546f, 564f, 543f, 588f, 539f, 612f, 531f, 636f, 518f, 650f, 507f, 660f, 493f,
+            665f, 481f, 662f, 478f, 648f, 478f, 600f, 489f, 564f, 494f, 516f, 499f, 480f, 501f, 420f, 507f, 394f, 509f,
         )
     }
     val far = remember {
-        shape(103f, 432f, 112f, 422f, 113f, 440f, 126f, 463f, 121f, 468f, 106f, 446f).apply {
-            addPath(shape(100f, 480f, 106f, 482f, 112f, 498f, 120f, 508f, 120f, 514f, 105f, 501f))
+        shape(107f, 433f, 116f, 426f, 116f, 440f, 121f, 449f, 128f, 460f, 126f, 469f, 120f, 468f, 107f, 454f, 101f, 445f).apply {
+            addPath(shape(104f, 487f, 110f, 485f, 116f, 498f, 122f, 509f, 123f, 514f, 116f, 513f, 108f, 505f, 105f, 493f))
         }
     }
     Canvas(modifier) {
@@ -155,8 +158,8 @@ private fun G20Lights(modifier: Modifier) {
                 drawPath(strip, Led, 0.18f * on, Stroke(11f, join = StrokeJoin.Round), blendMode = BlendMode.Plus)
                 drawPath(strip, Color.White, 0.9f * on)
             }
-            glow(Offset(545f, 512f), 230f, Led, 0.30f * on, 0.5f)
-            glow(Offset(112f, 465f), 90f, Led, 0.30f * on, 1f)
+            glow(Offset(549f, 512f), 230f, Led, 0.30f * on, 0.5f)
+            glow(Offset(115f, 467f), 90f, Led, 0.30f * on, 1f)
             if (b == 0f) return@withTransform
             for (lamp in NEAR_LAMPS) {
                 glow(lamp, 120f, Led, 0.35f * b, 0.8f)
@@ -164,7 +167,7 @@ private fun G20Lights(modifier: Modifier) {
                 glow(lamp, 260f, Led, 0.45f * b, 0.022f)
             }
             // Light on the ground in front of the car
-            glow(Offset(260f, 812f), 420f, Led, 0.22f * b, 0.1f)
+            glow(Offset(264f, 814f), 420f, Led, 0.22f * b, 0.1f)
         }
     }
 }

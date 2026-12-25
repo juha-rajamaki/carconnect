@@ -54,6 +54,7 @@ import androidx.compose.ui.zIndex
 import com.z4gauges.app.Live
 import com.z4gauges.app.Screen
 import com.z4gauges.app.data.Channel
+import com.z4gauges.app.data.Dashboard
 import com.z4gauges.app.data.DashboardEditor
 import com.z4gauges.app.data.Dial
 import com.z4gauges.app.data.EditStep
@@ -111,7 +112,7 @@ private fun MetricTile(m: Metric, live: Live, width: Dp, height: Dp) {
     // Three tiles above each other: smaller text, and on a tablet no numbers below the bar.
     val low = height < if (compact) 140.dp else 230.dp
     when (m) {
-        Metric.MUSIC -> { Panel(modifier, if (compact) 14.dp else 20.dp) { MusicControls(Modifier.fillMaxSize().padding(if (compact) 12.dp else 22.dp), LocalOwnText.current) }; return }
+        Metric.MUSIC -> { Panel(modifier, if (compact) 14.dp else 20.dp) { MusicControls(Modifier.fillMaxSize().padding(if (compact) 12.dp else 22.dp)) }; return }
         Metric.GEAR, Metric.DRIVE_MODE -> {
             // While editing, the "Change" sign is at the bottom.
             val sign = if (LocalLive.current) 0.dp else if (compact) 18.dp else 30.dp
@@ -249,10 +250,12 @@ fun GaugeScreen(live: Live, screen: Screen, editor: DashboardEditor, source: Str
     val editing = editor.step != null
     val grid = editor.shown.grid
     val units = LocalUnits.current
-    // The user's own text is on a music tile, or above the gauges on a page without one. A problem with the connection takes its line.
+    // The user's own text is above the gauges, but not on Track. A problem with the connection takes its line. On a phone it goes above the column
+    // with the music when there is room, so that the big gauge stays as large as it is.
     val told = problem != null && !grid.hasMain
-    val onMusic = grid.shown(LocalCompact.current).any { (slot, c) -> c.place == Place.TILE && editor.shown.gauges[slot] == Metric.MUSIC }
-    val ownText = LocalOwnText.current.takeIf { it.isNotEmpty() && !editing && !told && !onMusic }
+    val inColumn = LocalCompact.current && editor.shown.musicPair()?.let { (music, _) -> grid.cells[music].h >= 6f } == true
+    val anyText = LocalOwnText.current.takeIf { it.isNotEmpty() && screen != Screen.TRACK && !editing && !told }
+    val ownText = anyText.takeIf { !inColumn }
     if (LocalCompact.current) {
         PhoneFrame(modifier, screen, open, editor) {
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
@@ -262,7 +265,7 @@ fun GaugeScreen(live: Live, screen: Screen, editor: DashboardEditor, source: Str
                     val rpm = live.now.rpm ?: 0f
                     SlantBar(rpm / 8000f, revColor(rpm), Modifier.fillMaxSize().padding(14.dp, 9.dp), 17.dp, 4.dp, 0.875f)
                 }
-                Places(live, editor, problem, 10.dp, Modifier.weight(1f).fillMaxWidth())
+                Places(live, editor, problem, 10.dp, Modifier.weight(1f).fillMaxWidth(), anyText.takeIf { inColumn })
             }
         }
         return
@@ -343,25 +346,38 @@ private fun RevBar(rpm: Float?, reset: (() -> Unit)?) = Panel(Modifier.fillMaxWi
     }
 }
 
-/** The gauges, each in its place in the grid. */
+/** The places of the music gauge and of the tile that gets its spare height, or null when there is no such tile. */
+private fun Dashboard.musicPair(): Pair<Int, Int>? {
+    val music = gauges.indexOf(Metric.MUSIC)
+    if (music < 0) return null
+    return grid.besideMusic(music) { grid.cells[it].place.drawnFor(gauges[it], styles[gauges[it]]) }?.let { music to it }
+}
+
+/** The gauges, each in its place in the grid. [columnText] is above the column with the music. */
 @Composable
-private fun Places(live: Live, editor: DashboardEditor, problem: String?, gap: Dp, modifier: Modifier) = BoxWithConstraints(modifier) {
+private fun Places(live: Live, editor: DashboardEditor, problem: String?, gap: Dp, modifier: Modifier, columnText: String? = null) = BoxWithConstraints(modifier) {
     val column = (maxWidth + gap) / 12
     val row = (maxHeight + gap) / 12
     val board = editor.shown
-    // The music gauge is only as high as its text and buttons, and a tile above or below it gets the rest.
-    val music = if (editor.step == null) board.gauges.indexOf(Metric.MUSIC) else -1
-    val other = if (music < 0) null else board.grid.besideMusic(music) { board.grid.cells[it].place.drawnFor(board.gauges[it], board.styles[board.gauges[it]]) }
-    val spare = if (other == null) 0.dp else (row * board.grid.cells[music].h - gap - musicHeight()).coerceAtLeast(0.dp)
+    // The music gauge is only as high as its buttons, and a tile above or below it gets the rest.
+    val (music, other) = (if (editor.step == null) board.musicPair() else null) ?: (-1 to -1)
+    val spare = if (music < 0) 0.dp else (row * board.grid.cells[music].h - gap - musicHeight()).coerceAtLeast(0.dp)
+    val lift = if (columnText == null || music < 0) 0.dp else 28.dp + gap
+    if (lift > 0.dp) {
+        val c = board.grid.cells[music]
+        val width = column * c.w - gap
+        Title(columnText.orEmpty(), fitted(columnText.orEmpty(), 24, width.value), Modifier.offset(x = column * c.x).size(width, 28.dp).wrapContentHeight(), Z4.Main)
+    }
     board.grid.shown(LocalCompact.current).forEach { (slot, c) ->
         key(slot) {
             // While editing every dial is in its own place, so that the main one does not take its taps.
             val m = board.gauges[slot]
             val width = column * c.w - gap
-            val height = row * c.h - gap + if (slot == music) -spare else if (slot == other) spare else 0.dp
-            // The lower one of the two begins higher or lower than its place.
-            val lower = other != null && (slot == music || slot == other) && c.y == maxOf(board.grid.cells[music].y, board.grid.cells[other].y)
-            val y = row * c.y + if (!lower) 0.dp else if (slot == music) spare else -spare
+            val height = row * c.h - gap + if (slot == music) -spare else if (slot == other) spare - lift else 0.dp
+            // The upper one of the two begins below the text, and the lower one where the upper one ends.
+            val pair = slot == music || slot == other
+            val lower = pair && c.y == maxOf(board.grid.cells[music].y, board.grid.cells[other].y)
+            val y = row * c.y + if (!pair) 0.dp else if (!lower) lift else if (slot == music) spare else lift - spare
             val attached = if (editor.step != null) null else board.grid.attached(slot, m, column.value, row.value, gap.value, board.styles[m])
             val w = attached?.side?.dp ?: width
             val h = attached?.side?.dp ?: height

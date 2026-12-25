@@ -160,9 +160,9 @@ private fun Themes(use: (Theme) -> Unit) {
 private fun OwnText(text: String, onWrite: () -> Unit) {
     val compact = LocalCompact.current
     Row(Modifier.fillMaxWidth().height(if (compact) 50.dp else 72.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Label("Text on the gauge pages", if (compact) 20 else 28, Modifier.weight(1f))
+        Label("Text on Daily and Sport", if (compact) 20 else 28, Modifier.weight(1f))
         Title(text.ifEmpty { "None" }, if (compact) 22 else 34, color = if (text.isEmpty()) Z4.Grey else Z4.Main)
-        CutButton("Change", Modifier.size(if (compact) 130.dp else 180.dp, if (compact) 48.dp else 64.dp).semantics { contentDescription = "Change the text on the gauge pages" }, if (compact) 20 else 26, corner = 12.dp, onClick = onWrite)
+        CutButton("Change", Modifier.size(if (compact) 130.dp else 180.dp, if (compact) 48.dp else 64.dp).semantics { contentDescription = "Change the text on Daily and Sport" }, if (compact) 20 else 26, corner = 12.dp, onClick = onWrite)
     }
 }
 

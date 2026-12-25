@@ -323,11 +323,11 @@ private fun WritingField(name: String, start: String, accept: (String) -> String
 fun OwnTextScreen(modifier: Modifier, now: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(now) }
     BackHandler(onBack = onCancel)
-    Page(modifier, "Text on the gauge pages", {
+    Page(modifier, "Text on Daily and Sport", {
         PageButton("Save", main = true) { onSave(text) }
         PageButton("Cancel") { onCancel() }
     }) {
-        WritingField("Text on the gauge pages", text, { Dashboard.cleanName(it).also { kept -> text = kept } }) { onSave(text) }
+        WritingField("Text on Daily and Sport", text, { Dashboard.cleanName(it).also { kept -> text = kept } }) { onSave(text) }
         Label("At most ${Dashboard.NAME_LENGTH} characters. Leave it empty for no text.", if (LocalCompact.current) 20 else 26)
     }
 }

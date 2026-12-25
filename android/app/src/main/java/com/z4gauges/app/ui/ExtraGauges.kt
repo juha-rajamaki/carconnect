@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -123,29 +122,21 @@ val LocalOwnText = compositionLocalOf { "" }
 
 /** The height a music tile needs. */
 @Composable
-fun musicHeight(): Dp {
-    val compact = LocalCompact.current
-    val text = LocalOwnText.current.isNotEmpty()
-    return if (compact) (if (text) 128.dp else 88.dp) else if (text) 206.dp else 144.dp
-}
+fun musicHeight(): Dp = if (LocalCompact.current) 88.dp else 144.dp
 
-/** Buttons for previous, play or pause, and next, below [text], which only a tile has room for. The app does not know what is playing. */
+/** Buttons for previous, play or pause, and next. The app does not know what is playing. */
 @Composable
-fun MusicControls(modifier: Modifier, text: String = "") {
+fun MusicControls(modifier: Modifier) {
     val compact = LocalCompact.current
     val music = LocalExtras.current.music
     val on = LocalLive.current
-    BoxWithConstraints(modifier) {
-        val width = maxWidth.value
-        Column(Modifier.fillMaxSize(), Arrangement.spacedBy(if (compact) 8.dp else 14.dp, Alignment.CenterVertically)) {
-            if (text.isNotEmpty()) Title(text, fitted(text, if (compact) 26 else 40, width), Modifier.height(if (compact) 32.dp else 48.dp).wrapContentHeight(), Z4.Main)
-            Row(Modifier.fillMaxWidth().weight(1f, fill = false).height(if (compact) 64.dp else 100.dp), Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
-                val button = Modifier.weight(1f).fillMaxHeight()
-                val icon = if (compact) 24.dp else 38.dp
-                IconButton("Previous song", button, icon, enabled = on, onClick = music::previous) { skip(-1f) }
-                IconButton("Play or pause", button, icon, Z4.Main, on, music::playOrPause) { playPause() }
-                IconButton("Next song", button, icon, enabled = on, onClick = music::next) { skip(1f) }
-            }
+    Box(modifier, Alignment.Center) {
+        Row(Modifier.fillMaxWidth().height(if (compact) 64.dp else 100.dp), Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
+            val button = Modifier.weight(1f).fillMaxHeight()
+            val icon = if (compact) 24.dp else 38.dp
+            IconButton("Previous song", button, icon, enabled = on, onClick = music::previous) { skip(-1f) }
+            IconButton("Play or pause", button, icon, Z4.Main, on, music::playOrPause) { playPause() }
+            IconButton("Next song", button, icon, enabled = on, onClick = music::next) { skip(1f) }
         }
     }
 }
