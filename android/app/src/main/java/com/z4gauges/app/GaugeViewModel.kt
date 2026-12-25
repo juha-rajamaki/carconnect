@@ -16,6 +16,7 @@ import com.z4gauges.app.car.MhdLink
 import com.z4gauges.app.car.MotionSensor
 import com.z4gauges.app.data.Car
 import com.z4gauges.app.data.Channel
+import com.z4gauges.app.data.Dashboard
 import com.z4gauges.app.data.DashboardEditor
 import com.z4gauges.app.data.EditStep
 import com.z4gauges.app.data.Engine
@@ -37,12 +38,12 @@ import com.z4gauges.app.data.Weather
 import com.z4gauges.app.ui.SettingsTab
 import com.z4gauges.app.ui.Theme
 import com.z4gauges.app.ui.Z4
+import kotlin.math.hypot
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.math.hypot
 
 private const val PAIRING = "Accept the pairing request. If you don't see it, swipe down from the top"
 private const val IGNITION = "Turn the ignition on"
@@ -120,6 +121,9 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         FuelUnit.entries.find { it.name == settings.getString("fuel", null) } ?: FuelUnit.LITRES,
     ))
         private set
+    /** The user's own text on the gauge pages. Remembered between starts. */
+    var ownText by mutableStateOf(Dashboard.cleanName(settings.getString("text", null).orEmpty()).trim())
+        private set
     /** The adapter in the car. Remembered between starts. */
     var adapter by mutableStateOf(Adapter.entries.find { it.name == settings.getString("adapter", null) } ?: Adapter.CX)
         private set
@@ -190,6 +194,11 @@ class GaugeViewModel(private val app: Application) : AndroidViewModel(app) {
         if (cars.size == 1) return
         car = choice
         settings.edit().putString("car", choice.name).apply()
+    }
+
+    fun write(text: String) {
+        ownText = Dashboard.cleanName(text).trim()
+        settings.edit().putString("text", ownText).apply()
     }
 
     fun use(choice: Theme) {

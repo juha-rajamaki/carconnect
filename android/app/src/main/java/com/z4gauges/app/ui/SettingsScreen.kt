@@ -22,7 +22,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,10 +51,15 @@ enum class SettingsTab(val title: String) { GAUGES("Gauges"), THEME("Theme"), CA
 @Composable
 fun SettingsScreen(
     modifier: Modifier, tab: SettingsTab, open: (SettingsTab) -> Unit, cars: List<Car>, chosen: Car, choose: (Car) -> Unit, units: Units, use: (Units) -> Unit, adapter: Adapter, useAdapter: (Adapter) -> Unit, useTheme: (Theme) -> Unit,
-    gridOf: (Page) -> Grid, onEdit: (Page) -> Unit, onDone: () -> Unit,
+    ownText: String, onText: (String) -> Unit, gridOf: (Page) -> Grid, onEdit: (Page) -> Unit, onDone: () -> Unit,
 ) {
     val compact = LocalCompact.current
     val gap = if (compact) 10.dp else 16.dp
+    var writing by rememberSaveable { mutableStateOf(false) }
+    if (writing) {
+        OwnTextScreen(modifier, ownText, { onText(it); writing = false }) { writing = false }
+        return
+    }
     Column(modifier.padding(if (compact) 12.dp else 24.dp, if (compact) 12.dp else 20.dp), Arrangement.spacedBy(if (compact) 12.dp else 20.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Title("Settings", if (compact) 30 else 52)
@@ -72,7 +81,10 @@ fun SettingsScreen(
                 else if (tab == SettingsTab.THEME) Themes(useTheme)
                 else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(gap)) {
                     when (tab) {
-                        SettingsTab.CAR -> Cars(cars, chosen, choose)
+                        SettingsTab.CAR -> {
+                            OwnText(ownText) { writing = true }
+                            Cars(cars, chosen, choose)
+                        }
                         SettingsTab.ADAPTER -> {
                             Choice("Adapter in the car", Adapter.entries.map { it.short }, adapter.ordinal, Modifier.fillMaxWidth()) { useAdapter(Adapter.entries[it]) }
                             Label("CX: OBDLink CX with Bluetooth, for the Z4 and the G20.", if (compact) 18 else 26, lines = 2)
@@ -140,6 +152,17 @@ private fun Themes(use: (Theme) -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** The user's own text on the gauge pages. Tapping it opens a page for writing. */
+@Composable
+private fun OwnText(text: String, onWrite: () -> Unit) {
+    val compact = LocalCompact.current
+    Row(Modifier.fillMaxWidth().height(if (compact) 50.dp else 72.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Label("Text on the gauge pages", if (compact) 20 else 28, Modifier.weight(1f))
+        Title(text.ifEmpty { "None" }, if (compact) 22 else 34, color = if (text.isEmpty()) Z4.Grey else Z4.Main)
+        CutButton("Change", Modifier.size(if (compact) 130.dp else 180.dp, if (compact) 48.dp else 64.dp).semantics { contentDescription = "Change the text on the gauge pages" }, if (compact) 20 else 26, corner = 12.dp, onClick = onWrite)
     }
 }
 

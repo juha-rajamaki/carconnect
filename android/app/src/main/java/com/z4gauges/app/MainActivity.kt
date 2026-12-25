@@ -21,9 +21,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -52,22 +52,23 @@ import com.z4gauges.app.data.Page
 import com.z4gauges.app.ui.AlertScreen
 import com.z4gauges.app.ui.BoardsScreen
 import com.z4gauges.app.ui.ConnectScreen
-import com.z4gauges.app.ui.FuelBanner
-import com.z4gauges.app.ui.GaugeScreen
-import com.z4gauges.app.ui.GridScreen
 import com.z4gauges.app.ui.DataScreen
 import com.z4gauges.app.ui.EngineScreen
 import com.z4gauges.app.ui.Extras
+import com.z4gauges.app.ui.FuelBanner
+import com.z4gauges.app.ui.GaugeScreen
+import com.z4gauges.app.ui.GridScreen
 import com.z4gauges.app.ui.IntroScreen
-import com.z4gauges.app.ui.LocalCompact
 import com.z4gauges.app.ui.LocalCar
+import com.z4gauges.app.ui.LocalCompact
 import com.z4gauges.app.ui.LocalExtras
+import com.z4gauges.app.ui.LocalOwnText
 import com.z4gauges.app.ui.LocalUnits
 import com.z4gauges.app.ui.NameScreen
+import com.z4gauges.app.ui.PageBackdrop
 import com.z4gauges.app.ui.PickScreen
 import com.z4gauges.app.ui.ReportScreen
 import com.z4gauges.app.ui.SettingsScreen
-import com.z4gauges.app.ui.PageBackdrop
 
 class MainActivity : ComponentActivity() {
     private var splashGone by mutableStateOf(Build.VERSION.SDK_INT < 31)
@@ -163,10 +164,10 @@ private fun Screens(vm: GaugeViewModel) {
     val step = vm.editor.step
     val live = if (step != null && !vm.opened) remember(vm.weather.now, vm.weather.note) { vm.empty() } else if (vm.screen == Screen.TRACK) vm.live else vm.calm
     val safe = Modifier.fillMaxSize().then(if (smallHole()) Modifier else Modifier.windowInsetsPadding(WindowInsets.displayCutout))
-    CompositionLocalProvider(LocalExtras provides extras, LocalUnits provides vm.units, LocalCar provides vm.shownCar) { when {
+    CompositionLocalProvider(LocalExtras provides extras, LocalUnits provides vm.units, LocalCar provides vm.shownCar, LocalOwnText provides vm.ownText) { when {
         vm.screen == Screen.ENGINE -> EngineScreen(safe, onSettings = vm::openSettings, onConnect = { vm.choose(it); connectCar() })
         // The oil alert and the car check report come before settings and the connection screen.
-        vm.screen == Screen.SETTINGS && step == null && !vm.alert && report == null -> SettingsScreen(safe, vm.settingsTab, { vm.settingsTab = it }, vm.cars, vm.shownCar, vm::choose, vm.units, vm::use, vm.adapter, vm::use, vm::use, vm::gridOf, vm::editGauges, vm::closeSettings)
+        vm.screen == Screen.SETTINGS && step == null && !vm.alert && report == null -> SettingsScreen(safe, vm.settingsTab, { vm.settingsTab = it }, vm.cars, vm.shownCar, vm::choose, vm.units, vm::use, vm.adapter, vm::use, vm::use, vm.ownText, vm::write, vm::gridOf, vm::editGauges, vm::closeSettings)
         vm.screen == Screen.CONNECT && !vm.alert && report == null -> ConnectScreen(
             safe, vm.engine, vm.shownCar, vm.adapter, vm.connection, vm.opened, onSettings = vm::openSettings, onRetry = { if (vm.simulated) vm.connect(simulate = true) else connectCar() },
             onSimulate = { vm.connect(simulate = true) }, onOpen = vm::openGauges,

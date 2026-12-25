@@ -9,8 +9,8 @@ import androidx.compose.runtime.setValue
  * [grid], [gauges] and [styles] are the original ones, the gauges in the order of the grid's places.
  */
 enum class Page(val title: String, val key: String, val gauges: List<Metric>, val grid: Grid = Grid.CENTRE, val styles: Map<Metric, Style> = emptyMap()) {
-    DAILY("Daily", "dashboards", listOf(Metric.RPM, Metric.MUSIC, Metric.BOOST, Metric.ENERGY, Metric.OIL), styles = mapOf(Metric.OIL to Style.ANALOG)),
-    SPORT("Sport", "sport", listOf(Metric.RPM, Metric.SPEED, Metric.BOOST, Metric.BATTERY, Metric.FUEL_LEVEL, Metric.GEAR, Metric.OIL), Grid.TRIPLE_FOUR),
+    DAILY("Daily", "dashboards", listOf(Metric.RPM, Metric.MUSIC, Metric.BOOST, Metric.ENERGY, Metric.OIL), styles = mapOf(Metric.RPM to Style.ANALOG, Metric.OIL to Style.ANALOG)),
+    SPORT("Sport", "sport", listOf(Metric.RPM, Metric.SPEED, Metric.BOOST, Metric.BATTERY, Metric.FUEL_LEVEL, Metric.OIL, Metric.GEAR), Grid.TRIPLE_FOUR),
     TRACK("Track", "track", listOf(
         Metric.BOOST, Metric.SPEED, Metric.G_FORCE, Metric.OIL, Metric.COOLANT, Metric.LAUNCH,
     ), Grid.REV_SIX);

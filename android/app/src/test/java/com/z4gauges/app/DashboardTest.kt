@@ -82,6 +82,13 @@ class DashboardTest {
         }
     }
 
+    @Test fun musicGivesItsSpareHeightToTheTileInItsColumn() {
+        fun beside(g: Grid, slot: Int, place: Place = Place.TILE) = g.besideMusic(slot) { if (g.cells[it].place == Place.MAIN) Place.MAIN else place }
+        assertEquals(3, beside(Grid.CENTRE, 1)); assertEquals(1, beside(Grid.CENTRE, 3)); assertEquals(2, beside(Grid.CENTRE, 4))
+        assertNull("a dial stays as it is", beside(Grid.CENTRE, 1, Place.DIAL)); assertNull("rows stay even", beside(Grid.SIX, 0)); assertNull(beside(Grid.FIVE, 1))
+        for (g in Grid.entries) for (slot in g.cells.indices) beside(g, slot)?.let { assertEquals("$g $slot", g.cells[slot].x, g.cells[it].x, 0f) }
+    }
+
     @Test fun aGaugeCanBeDigitalOrAnalog() {
         assertEquals(Look.DIAL, Place.TILE.look(BATTERY, Style.ANALOG)); assertEquals(Look.BAR, Place.TILE.look(BOOST, Style.DIGITAL)); assertEquals(Look.DIAL, Place.NUMBER.look(OIL, Style.ANALOG))
         assertEquals(Look.NUMBER, Place.MAIN.look(RPM, Style.DIGITAL)); assertEquals(Look.LEVEL, Place.DIAL.look(ENERGY, Style.DIGITAL)); assertEquals(Look.NUMBER, Place.SMALL.look(OIL, Style.ANALOG))

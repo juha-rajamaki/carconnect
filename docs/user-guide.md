@@ -21,7 +21,7 @@ Press the gear. The settings are on five tabs.
 
 - **Gauges** shows the grid of Daily, Sport and Track. Tap one to edit it. See [Change the gauges](#change-the-gauges).
 - **Theme** changes the background and all the colours of the app at once: **Race** (the original), **Orange**, **Green**, **Red**, **Purple**, **Black and white**, **Forged carbon** (blue) and **Rainbow**. In Rainbow the scales have all the colours and the background slowly changes colour. Warnings are red, or yellow in the Red theme, and the full-screen oil warning looks the same in every theme.
-- **Car** only changes the picture, not the gauges. It offers the cars that have the engine you chose last: two Z4s for the N54, and the G20 for the B48. The headlights of the red Z4 and the G20 switch on when the car page opens.
+- **Car** has your own text for the gauge pages and the picture of your car, which does not change the gauges. It offers the cars that have the engine you chose last: two Z4s for the N54, and the G20 for the B48. The headlights of the red Z4 and the G20 switch on when the car page opens.
 - **Adapter** chooses between the OBDLink CX and the MHD Wi-Fi adapter. The B48 works only with the CX. For the MHD, plug it in, switch the ignition on and join its Wi-Fi (the name starts with MHD) in Android's settings. If Android says the network has no internet, choose to stay connected. Close the MHD app first.
 - **Units** sets speed (km/h or mph), temperature (°C or °F), pressure (bar or psi) and fuel use (l/100 km, or miles per US or UK gallon). Trip distance and wind follow the speed. With mph, the acceleration time is 0–60 mph instead of 0–100 km/h.
 
@@ -42,9 +42,13 @@ The arrow beside the **Daily** button goes back to the car page. On a phone it i
 
 Tap the weather gauge and allow the approximate location. The device needs an internet connection. Weather is updated every 15 minutes while it is on screen, and disappears if it is over an hour old. Your position is rounded to about 10 km before it is sent to [Open-Meteo.com](https://open-meteo.com/).
 
+### Your own text
+
+You can have a text of your own, at most 16 characters, on all the gauge pages. Write it on the **Car** tab of the settings, or leave it empty for no text. It is above the music buttons when they are in a tile, and otherwise at the top of the page. If the connection has a problem, the message about it can take the place of the text.
+
 ### Music
 
-The buttons control Spotify or any other player on the same device, and need no permission. Start the music once in the player first.
+The buttons control Spotify or any other player on the same device, and need no permission. Start the music once in the player first. Beside a big gauge, the tile above or below the music gets the space that the buttons do not need.
 
 ### Change the gauges
 

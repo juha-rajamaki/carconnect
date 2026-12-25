@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -74,7 +75,7 @@ private fun Tone.color(big: Boolean) = when (this) {
 }
 
 /** [size], or less when the text would be wider than [width]. */
-private fun fitted(text: String, size: Int, width: Float): Int {
+fun fitted(text: String, size: Int, width: Float): Int {
     val wide = text.sumOf { if (it == '.' || it == ':') 0.28 else 0.58 }
     return minOf(size, (width / wide).toInt())
 }
@@ -110,7 +111,7 @@ private fun MetricTile(m: Metric, live: Live, width: Dp, height: Dp) {
     // Three tiles above each other: smaller text, and on a tablet no numbers below the bar.
     val low = height < if (compact) 140.dp else 230.dp
     when (m) {
-        Metric.MUSIC -> { Panel(modifier, if (compact) 14.dp else 20.dp) { MusicControls(Modifier.fillMaxSize().padding(if (compact) 12.dp else 22.dp)) }; return }
+        Metric.MUSIC -> { Panel(modifier, if (compact) 14.dp else 20.dp) { MusicControls(Modifier.fillMaxSize().padding(if (compact) 12.dp else 22.dp), LocalOwnText.current) }; return }
         Metric.GEAR, Metric.DRIVE_MODE -> {
             // While editing, the "Change" sign is at the bottom.
             val sign = if (LocalLive.current) 0.dp else if (compact) 18.dp else 30.dp
@@ -185,16 +186,17 @@ private fun MetricNumber(m: Metric, live: Live, width: Float, textSize: Int) {
 }
 
 @Composable
-private fun Stat(m: Metric, live: Live, width: Float) {
+private fun Stat(m: Metric, live: Live, width: Float, tight: Boolean = false) {
+    val size = if (tight) 28 else 34
     val v = m.value(live)
     val units = LocalUnits.current
     val color = if (v != null && m.tone(v, live) == Tone.BAD) Z4.Alert else if (m == Metric.LAUNCH && live.timerDone) Z4.Main else Z4.White
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Label(m.heading(live), 20)
+    Column(verticalArrangement = Arrangement.spacedBy(if (tight) 0.dp else 2.dp)) {
+        Label(m.heading(live), if (tight) 18 else 20)
         Row {
             val text = m.text(v, units = units)
-            Title(text, if (m == Metric.DRIVE_MODE) fitted(text, 34, width) else 34, Modifier.alignByBaseline(), color)
-            UnitText(units.name(m.unit), 20, Modifier.alignByBaseline().padding(start = 6.dp))
+            Title(text, if (m == Metric.DRIVE_MODE) fitted(text, size, width) else size, Modifier.alignByBaseline(), color)
+            UnitText(units.name(m.unit), if (tight) 18 else 20, Modifier.alignByBaseline().padding(start = 6.dp))
         }
     }
 }
@@ -247,10 +249,15 @@ fun GaugeScreen(live: Live, screen: Screen, editor: DashboardEditor, source: Str
     val editing = editor.step != null
     val grid = editor.shown.grid
     val units = LocalUnits.current
+    // The user's own text is on a music tile, or above the gauges on a page without one. A problem with the connection takes its line.
+    val told = problem != null && !grid.hasMain
+    val onMusic = grid.shown(LocalCompact.current).any { (slot, c) -> c.place == Place.TILE && editor.shown.gauges[slot] == Metric.MUSIC }
+    val ownText = LocalOwnText.current.takeIf { it.isNotEmpty() && !editing && !told && !onMusic }
     if (LocalCompact.current) {
         PhoneFrame(modifier, screen, open, editor) {
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
                 if (!grid.hasMain && problem != null) Problem(problem, 40.dp, 18)
+                if (ownText != null) Title(ownText, 24, Modifier.height(28.dp).wrapContentHeight(), Z4.Main)
                 if (grid.revBar) Panel(Modifier.fillMaxWidth().height(if (grid == Grid.REV_SIX) 50.dp else 66.dp), 14.dp) {
                     val rpm = live.now.rpm ?: 0f
                     SlantBar(rpm / 8000f, revColor(rpm), Modifier.fillMaxSize().padding(14.dp, 9.dp), 17.dp, 4.dp, 0.875f)
@@ -268,7 +275,10 @@ fun GaugeScreen(live: Live, screen: Screen, editor: DashboardEditor, source: Str
                 if (editing) {
                     Title("Editing", 28); Title(editor.shown.name, 28, color = Z4.Main)
                     Label("Tap a gauge to change it", 24, Modifier.padding(start = 14.dp), Z4.Second)
-                } else UnitText(problem ?: source, 20, color = if (problem == null) Z4.Second else Z4.Alert)
+                } else {
+                    if (ownText != null && problem == null) Title(ownText, 40, Modifier.padding(end = 14.dp), Z4.Main)
+                    UnitText(problem ?: source, 20, color = if (problem == null) Z4.Second else Z4.Alert)
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (editing) 12.dp else 32.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (editing) {
@@ -283,6 +293,7 @@ fun GaugeScreen(live: Live, screen: Screen, editor: DashboardEditor, source: Str
             }
         }
         if (!top && !grid.hasMain && problem != null) Problem(problem, 48.dp, 24)
+        if (!top && ownText != null) Title(ownText, 40, Modifier.height(48.dp).wrapContentHeight(), Z4.Main)
         if (grid.revBar) RevBar(live.now.rpm, if (editing) null else reset)
         Places(live, editor, problem, 12.dp, Modifier.weight(1f).fillMaxWidth())
         if (!editing) BottomTabs(screen, open)
@@ -338,16 +349,23 @@ private fun Places(live: Live, editor: DashboardEditor, problem: String?, gap: D
     val column = (maxWidth + gap) / 12
     val row = (maxHeight + gap) / 12
     val board = editor.shown
+    // The music gauge is only as high as its text and buttons, and a tile above or below it gets the rest.
+    val music = if (editor.step == null) board.gauges.indexOf(Metric.MUSIC) else -1
+    val other = if (music < 0) null else board.grid.besideMusic(music) { board.grid.cells[it].place.drawnFor(board.gauges[it], board.styles[board.gauges[it]]) }
+    val spare = if (other == null) 0.dp else (row * board.grid.cells[music].h - gap - musicHeight()).coerceAtLeast(0.dp)
     board.grid.shown(LocalCompact.current).forEach { (slot, c) ->
         key(slot) {
             // While editing every dial is in its own place, so that the main one does not take its taps.
             val m = board.gauges[slot]
             val width = column * c.w - gap
-            val height = row * c.h - gap
+            val height = row * c.h - gap + if (slot == music) -spare else if (slot == other) spare else 0.dp
+            // The lower one of the two begins higher or lower than its place.
+            val lower = other != null && (slot == music || slot == other) && c.y == maxOf(board.grid.cells[music].y, board.grid.cells[other].y)
+            val y = row * c.y + if (!lower) 0.dp else if (slot == music) spare else -spare
             val attached = if (editor.step != null) null else board.grid.attached(slot, m, column.value, row.value, gap.value, board.styles[m])
             val w = attached?.side?.dp ?: width
             val h = attached?.side?.dp ?: height
-            Box(Modifier.offset(column * c.x + (width - w) / 2 + (attached?.shift ?: 0f).dp, row * c.y + (height - h) / 2).zIndex(if (c.place == Place.MAIN) 1f else 0f)) {
+            Box(Modifier.offset(column * c.x + (width - w) / 2 + (attached?.shift ?: 0f).dp, y + (height - h) / 2).zIndex(if (c.place == Place.MAIN) 1f else 0f)) {
                 PlacedGauge(live, editor, slot, m, c.place, problem, w, h)
             }
         }
@@ -391,7 +409,7 @@ private fun PlacedGauge(live: Live, editor: DashboardEditor, slot: Int, m: Metri
         Place.SMALL -> Slot(editor, slot, all, Sign.NONE) {
             Panel(Modifier.fillMaxSize(), 8.dp) {
                 if (m == Metric.GEAR) GearControls(live.now.gear, Modifier.fillMaxSize().padding(if (compact) 8.dp else 14.dp, if (compact) 4.dp else 8.dp), oneRow = true)
-                else Box(Modifier.fillMaxSize().padding(start = if (compact) 10.dp else 18.dp), Alignment.CenterStart) { Stat(m, live, width.value - if (compact) 14f else 24f) }
+                else Box(Modifier.fillMaxSize().padding(start = if (compact) 10.dp else 18.dp), Alignment.CenterStart) { Stat(m, live, width.value - if (compact) 14f else 24f, tight = height < 68.dp) }
             }
         }
     }

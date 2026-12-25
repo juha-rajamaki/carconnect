@@ -1,35 +1,27 @@
 package com.z4gauges.app.ui
 
 import androidx.compose.foundation.Canvas
-import com.z4gauges.app.Live
-import com.z4gauges.app.data.Car
-import com.z4gauges.app.data.Metric
-import com.z4gauges.app.data.Tone
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import com.z4gauges.app.data.DriveMode
-import com.z4gauges.app.data.Gear
-import com.z4gauges.app.data.ModeKind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -38,11 +30,20 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.z4gauges.app.Live
 import com.z4gauges.app.Music
 import com.z4gauges.app.WeatherSource
+import com.z4gauges.app.data.Car
+import com.z4gauges.app.data.DriveMode
+import com.z4gauges.app.data.Gear
+import com.z4gauges.app.data.Metric
+import com.z4gauges.app.data.ModeKind
 import com.z4gauges.app.data.Sky
+import com.z4gauges.app.data.Tone
 import com.z4gauges.app.data.Units
 import com.z4gauges.app.data.Weather
 
@@ -117,20 +118,34 @@ private fun DrawScope.sky(sky: Sky, night: Boolean) {
     }
 }
 
-/** Buttons for previous, play or pause, and next. The app does not know what is playing. */
+/** The user's own text on the gauge pages, or an empty one. */
+val LocalOwnText = compositionLocalOf { "" }
+
+/** The height a music tile needs. */
 @Composable
-fun MusicControls(modifier: Modifier) {
+fun musicHeight(): Dp {
+    val compact = LocalCompact.current
+    val text = LocalOwnText.current.isNotEmpty()
+    return if (compact) (if (text) 128.dp else 88.dp) else if (text) 206.dp else 144.dp
+}
+
+/** Buttons for previous, play or pause, and next, below [text], which only a tile has room for. The app does not know what is playing. */
+@Composable
+fun MusicControls(modifier: Modifier, text: String = "") {
     val compact = LocalCompact.current
     val music = LocalExtras.current.music
     val on = LocalLive.current
-    Column(modifier, Arrangement.SpaceBetween) {
-        Label("Music", if (compact) 20 else 26)
-        Row(Modifier.fillMaxWidth().height(if (compact) 60.dp else 92.dp), Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
-            val button = Modifier.weight(1f).fillMaxHeight()
-            val icon = if (compact) 24.dp else 38.dp
-            IconButton("Previous song", button, icon, enabled = on, onClick = music::previous) { skip(-1f) }
-            IconButton("Play or pause", button, icon, Z4.Main, on, music::playOrPause) { playPause() }
-            IconButton("Next song", button, icon, enabled = on, onClick = music::next) { skip(1f) }
+    BoxWithConstraints(modifier) {
+        val width = maxWidth.value
+        Column(Modifier.fillMaxSize(), Arrangement.spacedBy(if (compact) 8.dp else 14.dp, Alignment.CenterVertically)) {
+            if (text.isNotEmpty()) Title(text, fitted(text, if (compact) 26 else 40, width), Modifier.height(if (compact) 32.dp else 48.dp).wrapContentHeight(), Z4.Main)
+            Row(Modifier.fillMaxWidth().weight(1f, fill = false).height(if (compact) 64.dp else 100.dp), Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
+                val button = Modifier.weight(1f).fillMaxHeight()
+                val icon = if (compact) 24.dp else 38.dp
+                IconButton("Previous song", button, icon, enabled = on, onClick = music::previous) { skip(-1f) }
+                IconButton("Play or pause", button, icon, Z4.Main, on, music::playOrPause) { playPause() }
+                IconButton("Next song", button, icon, enabled = on, onClick = music::next) { skip(1f) }
+            }
         }
     }
 }
@@ -141,7 +156,7 @@ fun MusicGauge(side: Dp) = Box(Modifier.size(side), Alignment.Center) {
         val frame = octagon(center, size.width * 0.49f)
         drawPath(frame, Z4.Face); drawPath(frame, Z4.Line, style = Stroke(2.dp.toPx()))
     }
-    MusicControls(Modifier.size(side * 0.68f, side * 0.5f))
+    MusicControls(Modifier.size(side * 0.68f, side * 0.46f))
 }
 
 /** The fuel and the hybrid battery as numbers, in the frame of a dial. */

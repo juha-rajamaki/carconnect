@@ -1,5 +1,6 @@
 package com.z4gauges.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,9 +8,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,12 +52,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.z4gauges.app.Live
+import com.z4gauges.app.data.Dashboard
 import com.z4gauges.app.data.DashboardEditor
 import com.z4gauges.app.data.Dashboards
 import com.z4gauges.app.data.EditStep
 import com.z4gauges.app.data.Grid
-import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.Look
+import com.z4gauges.app.data.Metric
 import com.z4gauges.app.data.Place
 import com.z4gauges.app.data.Style
 import com.z4gauges.app.data.usualStyle
@@ -280,31 +283,51 @@ fun BoardsScreen(editor: DashboardEditor, step: EditStep.Boards, modifier: Modif
 @Composable
 fun NameScreen(editor: DashboardEditor, step: EditStep.Name, modifier: Modifier) {
     val compact = LocalCompact.current
-    val focus = remember { FocusRequester() }
-    var field by remember { mutableStateOf(TextFieldValue(step.text, TextRange(step.text.length))) }
     val ok = editor.canSaveName(step)
-    LaunchedEffect(Unit) { focus.requestFocus() }
     val taken = editor.saved.taken(step.text, step.board)
     // The title tells about a taken name, because the keyboard can cover the line below the field on a phone.
     Page(modifier, if (taken) "Name already in use" else if (step.board == null) "Name the dashboard" else "Rename dashboard", {
         PageButton("Save", main = ok, enabled = ok) { editor.saveName() }
         PageButton("Cancel") { editor.back() }
     }) {
-        val shape = CutShape(16.dp)
-        BasicTextField(
-            field,
-            {
-                editor.type(it.text)
-                val kept = (editor.step as? EditStep.Name)?.text ?: it.text
-                // Dropping the unfinished word is only needed when the text was cut.
-                field = if (kept == it.text) it else TextFieldValue(kept, TextRange(minOf(it.selection.end, kept.length)))
-            },
-            Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Dashboard name" }.clip(shape).background(Z4.Face)
-                .border(3.dp, Z4.Second, shape).padding(24.dp, if (compact) 12.dp else 20.dp),
-            textStyle = titleStyle(if (compact) 28 else 44), singleLine = true, cursorBrush = SolidColor(Z4.Main),
-            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { editor.saveName() }),
-        )
+        WritingField("Dashboard name", step.text, { editor.type(it); (editor.step as? EditStep.Name)?.text ?: it }) { editor.saveName() }
         Label("For example Track, Winter or Trip", if (compact) 20 else 26)
+    }
+}
+
+/** One line of text, ready for typing. [accept] gets what was typed and returns as much of it as is kept. */
+@Composable
+private fun WritingField(name: String, start: String, accept: (String) -> String, onDone: () -> Unit) {
+    val compact = LocalCompact.current
+    val focus = remember { FocusRequester() }
+    var field by remember { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
+    val shape = CutShape(16.dp)
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    BasicTextField(
+        field,
+        {
+            val kept = accept(it.text)
+            // Dropping the unfinished word is only needed when the text was cut.
+            field = if (kept == it.text) it else TextFieldValue(kept, TextRange(minOf(it.selection.end, kept.length)))
+        },
+        Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = name }.clip(shape).background(Z4.Face)
+            .border(3.dp, Z4.Second, shape).padding(24.dp, if (compact) 12.dp else 20.dp),
+        textStyle = titleStyle(if (compact) 28 else 44), singleLine = true, cursorBrush = SolidColor(Z4.Main),
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+    )
+}
+
+/** Writing the user's own text for the gauge pages. An empty one takes it away. */
+@Composable
+fun OwnTextScreen(modifier: Modifier, now: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(now) }
+    BackHandler(onBack = onCancel)
+    Page(modifier, "Text on the gauge pages", {
+        PageButton("Save", main = true) { onSave(text) }
+        PageButton("Cancel") { onCancel() }
+    }) {
+        WritingField("Text on the gauge pages", text, { Dashboard.cleanName(it).also { kept -> text = kept } }) { onSave(text) }
+        Label("At most ${Dashboard.NAME_LENGTH} characters. Leave it empty for no text.", if (LocalCompact.current) 20 else 26)
     }
 }

@@ -136,6 +136,17 @@ enum class Grid(val title: String, val cells: List<Cell>, private val phoneCells
         return Attached((dx - touch(size)).coerceAtLeast(0f) * if (right) -1 else 1, size)
     }
 
+    /**
+     * The place of the tile that shares its column beside the main dial with the music gauge in [slot], or null. The music needs little height,
+     * so that tile gets the rest. A dial would not get larger from it.
+     */
+    fun besideMusic(slot: Int, drawn: (Int) -> Place): Int? {
+        val c = cells[slot]
+        if (c.place != Place.TILE || cells.none { it.place == Place.MAIN }) return null
+        fun tile(match: (Cell) -> Boolean) = cells.indices.firstOrNull { it != slot && cells[it].x == c.x && cells[it].w == c.w && match(cells[it]) && drawn(it) == Place.TILE }
+        return tile { it.y == c.y + c.h } ?: tile { it.y + it.h == c.y }
+    }
+
     /** How [metric] looks in place number [slot]. A phone's low places have room for the driving mode in use, but not for the list of modes. */
     fun look(slot: Int, metric: Metric, phone: Boolean, style: Style? = null): Look {
         val low = phone && cells[slot].h < if (revBar) 6.1f else 5.6f
