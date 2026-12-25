@@ -102,11 +102,11 @@ private fun DrawScope.gauge(drop: Float, level: Float, inside: Float, glow: Floa
     val lit = if (drop < 1f) 1f - drop else level
     val heat = ((level - 0.3f) / 0.7f).coerceIn(0f, 1f)
     arc(0f, 1f, Z4.Track, STROKE, drop)
-    arc(RED, 1f, Z4.RedZone, STROKE, drop)
+    arc(RED, 1f, Z4.AlertZone, STROKE, drop)
     if (heat > 0f) for (i in 1..4) arc(0f, lit, main, STROKE + i * 2.5f, 0.07f * heat * glow)
     // Before the drop is over the red zone would show in the yellow icon.
     arc(0f, if (drop < 1f) lit else minOf(lit, RED), main, STROKE)
-    if (drop >= 1f && lit > RED) arc(RED, lit, Z4.Red, STROKE)
+    if (drop >= 1f && lit > RED) arc(RED, lit, Z4.Alert, STROKE)
 
     for (i in 0..8) rotate(START + SWEEP * i / 8, Offset.Zero) {
         val hit = drop >= 1f && level >= i / 8f - 0.01f

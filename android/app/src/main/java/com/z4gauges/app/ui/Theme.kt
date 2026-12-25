@@ -28,11 +28,12 @@ object Z4 {
     val Line get() = theme.line
     val Track get() = theme.track
     val Button get() = theme.button
+    /** For warnings, and the end of a scale where they start. */
+    val Alert get() = theme.alert
+    val AlertZone get() = theme.alertZone
 
     /** The rest are the same in every theme. */
     val Warning = Color(0xFFFCEE0A)
-    val Red = Color(0xFFFF3B52)
-    val RedZone = Color(0xFF6E1B28)
     val White = Color(0xFFF4F4EC)
     val Grey = Color(0xFFA9A9A2)
     val Ground = Color(0xFF0B0B0D)

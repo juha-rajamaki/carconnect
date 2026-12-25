@@ -166,19 +166,19 @@ fun LevelControls(m: Metric, live: Live, modifier: Modifier, low: Boolean = fals
     val v = m.value(live)
     val fuel = m == Metric.FUEL_LEVEL
     val color = levelColor(m, live)
-    val bad = color == Z4.Red
+    val bad = color == Z4.Alert
     val fraction = (v ?: 0f) / 100f
     Column(modifier, Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
-        Label(m.label, if (compact) 20 else 26, color = if (bad) Z4.Red else Z4.Grey)
+        Label(m.label, if (compact) 20 else 26, color = if (bad) Z4.Alert else Z4.Grey)
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Row {
-                Title(m.text(v), if (compact) (if (low) 34 else 48) else if (low) 60 else 92, Modifier.alignByBaseline(), if (bad) Z4.Red else Z4.White)
+                Title(m.text(v), if (compact) (if (low) 34 else 48) else if (low) 60 else 92, Modifier.alignByBaseline(), if (bad) Z4.Alert else Z4.White)
                 UnitText(m.unit, if (compact) 18 else 28, Modifier.alignByBaseline().padding(start = 6.dp))
             }
             Canvas(Modifier.size(if (compact) (if (low) 26.dp else 36.dp) else if (low) 46.dp else 64.dp)) { if (fuel) pump(color) else bolt(color) }
         }
         Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(if (compact) 6.dp else 10.dp), Alignment.Bottom) {
-            if (fuel) Label("E", if (compact) 18 else 24, Modifier.clearAndSetSemantics {}, color = Z4.Red)
+            if (fuel) Label("E", if (compact) 18 else 24, Modifier.clearAndSetSemantics {}, color = Z4.Alert)
             Canvas(Modifier.weight(1f).fillMaxHeight()) { if (fuel) fuelScale(fraction, live.lowFuel / 100f, color) else battery(fraction, color) }
             if (fuel) Label("F", if (compact) 18 else 24, Modifier.clearAndSetSemantics {}, color = Z4.White)
         }
@@ -187,7 +187,7 @@ fun LevelControls(m: Metric, live: Live, modifier: Modifier, low: Boolean = fals
 
 fun levelColor(m: Metric, live: Live): Color {
     val tone = m.value(live)?.let { m.tone(it, live) }
-    return if (tone == Tone.BAD) Z4.Red else if (m == Metric.FUEL_LEVEL || tone == Tone.NORMAL) Z4.Main else Z4.Second
+    return if (tone == Tone.BAD) Z4.Alert else if (m == Metric.FUEL_LEVEL || tone == Tone.NORMAL) Z4.Main else Z4.Second
 }
 
 fun Modifier.energyDescription(live: Live) = clearAndSetSemantics {
@@ -207,7 +207,7 @@ fun EnergyControls(live: Live, modifier: Modifier) {
             Column(verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 6.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Row {
-                        Title(m.text(m.value(live)), text.toInt(), Modifier.alignByBaseline(), if (color == Z4.Red) Z4.Red else Z4.White)
+                        Title(m.text(m.value(live)), text.toInt(), Modifier.alignByBaseline(), if (color == Z4.Alert) Z4.Alert else Z4.White)
                         UnitText(m.unit, (text * 0.42f).toInt().coerceAtLeast(14), Modifier.alignByBaseline().padding(start = 5.dp))
                     }
                     Canvas(Modifier.size((text * 0.8f).dp)) { if (m == Metric.FUEL_LEVEL) pump(color) else bolt(color) }
@@ -227,7 +227,7 @@ private fun DrawScope.fuelScale(fraction: Float, reserve: Float, color: Color) {
     for (i in 0 until CELLS) {
         val h = most * (0.4f + 0.6f * i / (CELLS - 1))
         val at = Offset(i * step, size.height - h)
-        drawRect(if ((i + 0.5f) / CELLS < reserve) Z4.RedZone else Z4.Track, at, Size(step - gap, h))
+        drawRect(if ((i + 0.5f) / CELLS < reserve) Z4.AlertZone else Z4.Track, at, Size(step - gap, h))
         val part = (fraction * CELLS - i).coerceIn(0f, 1f)
         if (part > 0f) drawRect(paint, at, Size((step - gap) * part, h))
     }

@@ -89,7 +89,6 @@ fun SettingsScreen(
                 }
             }
         }
-        Label("Weather data by Open-Meteo.com, CC BY 4.0", if (compact) 16 else 20)
     }
 }
 

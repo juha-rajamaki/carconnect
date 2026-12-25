@@ -67,7 +67,7 @@ import java.util.Date
 import kotlinx.coroutines.delay
 
 private fun Tone.color(big: Boolean) = when (this) {
-    Tone.BAD -> Z4.Red
+    Tone.BAD -> Z4.Alert
     Tone.COLD -> Z4.Second
     Tone.INFO -> if (big) Z4.Main else Z4.Second
     Tone.NORMAL -> Z4.Main
@@ -144,9 +144,9 @@ private fun MetricTile(m: Metric, live: Live, width: Dp, height: Dp) {
             Modifier.fillMaxSize().padding(if (compact) 14.dp else 22.dp, if (compact) 12.dp else if (low) 14.dp else 22.dp),
             Arrangement.SpaceBetween,
         ) {
-            Label(m.heading(live), if (compact) 20 else 26, color = if (color == Z4.Red) Z4.Red else Z4.Grey)
+            Label(m.heading(live), if (compact) 20 else 26, color = if (color == Z4.Alert) Z4.Alert else Z4.Grey)
             Row {
-                Title(text, fitted(text, if (compact) (if (low) 38 else 48) else if (low) 64 else 100, room), Modifier.alignByBaseline(), if (color == Z4.Red) Z4.Red else Z4.White)
+                Title(text, fitted(text, if (compact) (if (low) 38 else 48) else if (low) 64 else 100, room), Modifier.alignByBaseline(), if (color == Z4.Alert) Z4.Alert else Z4.White)
                 UnitText(dial.unit, unitSize, Modifier.alignByBaseline().padding(start = 6.dp))
             }
             val fraction = if (v == null) 0f else dial.fraction(v)
@@ -178,8 +178,8 @@ private fun MetricNumber(m: Metric, live: Live, width: Float, textSize: Int) {
     val text = m.text(v, units = units)
     val bad = v != null && m.tone(v, live) == Tone.BAD
     Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
-        Label(m.heading(live), 26, color = if (bad) Z4.Red else Z4.Grey)
-        Title(text, fitted(text, textSize, width), color = if (bad) Z4.Red else Z4.White)
+        Label(m.heading(live), 26, color = if (bad) Z4.Alert else Z4.Grey)
+        Title(text, fitted(text, textSize, width), color = if (bad) Z4.Alert else Z4.White)
         UnitText(units.name(m.unit), 24)
     }
 }
@@ -188,7 +188,7 @@ private fun MetricNumber(m: Metric, live: Live, width: Float, textSize: Int) {
 private fun Stat(m: Metric, live: Live, width: Float) {
     val v = m.value(live)
     val units = LocalUnits.current
-    val color = if (v != null && m.tone(v, live) == Tone.BAD) Z4.Red else if (m == Metric.LAUNCH && live.timerDone) Z4.Main else Z4.White
+    val color = if (v != null && m.tone(v, live) == Tone.BAD) Z4.Alert else if (m == Metric.LAUNCH && live.timerDone) Z4.Main else Z4.White
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Label(m.heading(live), 20)
         Row {
@@ -268,7 +268,7 @@ fun GaugeScreen(live: Live, screen: Screen, editor: DashboardEditor, source: Str
                 if (editing) {
                     Title("Editing", 28); Title(editor.shown.name, 28, color = Z4.Main)
                     Label("Tap a gauge to change it", 24, Modifier.padding(start = 14.dp), Z4.Second)
-                } else UnitText(problem ?: source, 20, color = if (problem == null) Z4.Second else Z4.Red)
+                } else UnitText(problem ?: source, 20, color = if (problem == null) Z4.Second else Z4.Alert)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(if (editing) 12.dp else 32.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (editing) {
@@ -289,14 +289,14 @@ fun GaugeScreen(live: Live, screen: Screen, editor: DashboardEditor, source: Str
     }
 }
 
-private fun revColor(rpm: Float) = if (rpm > 6600f) Z4.Red else Z4.Main
+private fun revColor(rpm: Float) = if (rpm > 6600f) Z4.Alert else Z4.Main
 
 /** Lies on top of a page until it is tapped. */
 @Composable
 fun FuelBanner(level: Float?, modifier: Modifier, onDismiss: () -> Unit) {
     val compact = LocalCompact.current
     Row(
-        modifier.padding(if (compact) 12.dp else 24.dp).fillMaxWidth().height(if (compact) 72.dp else 96.dp).clip(CutShape(20.dp)).background(Z4.Red)
+        modifier.padding(if (compact) 12.dp else 24.dp).fillMaxWidth().height(if (compact) 72.dp else 96.dp).clip(CutShape(20.dp)).background(Z4.Alert)
             .clickable(onClickLabel = "Got it", role = Role.Button, onClick = onDismiss).padding(horizontal = if (compact) 24.dp else 36.dp),
         Arrangement.SpaceBetween, Alignment.CenterVertically,
     ) {
@@ -325,7 +325,7 @@ private fun RevBar(rpm: Float?, reset: (() -> Unit)?) = Panel(Modifier.fillMaxWi
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { (0..8).forEach { Label("$it", 20) } }
         }
         Column(Modifier.width(140.dp), horizontalAlignment = Alignment.End) {
-            Title(Metric.RPM.text(rpm), 50, color = if (color == Z4.Red) Z4.Red else Z4.White)
+            Title(Metric.RPM.text(rpm), 50, color = if (color == Z4.Alert) Z4.Alert else Z4.White)
             Label("rpm", 20)
         }
         if (reset != null) ResetButton(reset)

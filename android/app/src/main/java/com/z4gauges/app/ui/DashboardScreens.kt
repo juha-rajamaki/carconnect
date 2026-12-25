@@ -260,14 +260,14 @@ fun BoardsScreen(editor: DashboardEditor, step: EditStep.Boards, modifier: Modif
                     val button = Modifier.width(if (compact) 88.dp else 136.dp).height(if (compact) 48.dp else 64.dp)
                     val size = if (compact) 17 else 23
                     if (step.deleting == i) {
-                        CutButton("Delete", button.semantics { contentDescription = "Delete ${b.name} for good" }, size, Z4.Red, Z4.Ground, 12.dp) { editor.delete(i) }
+                        CutButton("Delete", button.semantics { contentDescription = "Delete ${b.name} for good" }, size, Z4.Alert, Z4.Ground, 12.dp) { editor.delete(i) }
                         CutButton("Keep", button, size, corner = 12.dp) { editor.back() }
                     } else {
                         if (!on) CutButton("Use", button.semantics { contentDescription = "Use ${b.name}" }, size, Z4.Main, Z4.Ground, 12.dp) { editor.use(i) }
                         CutButton("Edit", button.semantics { contentDescription = "Edit ${b.name}" }, size, corner = 12.dp) { editor.editBoard(i) }
                         CutButton("Rename", button.semantics { contentDescription = "Rename ${b.name}" }, size, corner = 12.dp) { editor.go(EditStep.Name(i, b.name)) }
                         if (boards.all.size > 1)
-                            CutButton("Delete", button.semantics { contentDescription = "Delete ${b.name}" }, size, ink = Z4.Red, corner = 12.dp) { editor.go(EditStep.Boards(i)) }
+                            CutButton("Delete", button.semantics { contentDescription = "Delete ${b.name}" }, size, ink = Z4.Alert, corner = 12.dp) { editor.go(EditStep.Boards(i)) }
                     }
                     Box(Modifier.width(if (compact) 4.dp else 8.dp))
                 }

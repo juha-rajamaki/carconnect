@@ -20,7 +20,7 @@ The pictures show the simulated drive.
 Press the gear. The settings are on five tabs.
 
 - **Gauges** shows the grid of Daily, Sport and Track. Tap one to edit it. See [Change the gauges](#change-the-gauges).
-- **Theme** changes the background and all the colours of the app at once: **Race** (the original), **Orange**, **Green**, **Blue**, **Purple**, **Black and white**, **Forged carbon** and **Rainbow**. In Rainbow the scales have all the colours and the background slowly changes colour. Red always means a warning, and the full-screen oil warning looks the same in every theme.
+- **Theme** changes the background and all the colours of the app at once: **Race** (the original), **Orange**, **Green**, **Red**, **Purple**, **Black and white**, **Forged carbon** (blue) and **Rainbow**. In Rainbow the scales have all the colours and the background slowly changes colour. Warnings are red, or yellow in the Red theme, and the full-screen oil warning looks the same in every theme.
 - **Car** only changes the picture, not the gauges. It offers the cars that have the engine you chose last: two Z4s for the N54, and the G20 for the B48. The headlights of the red Z4 and the G20 switch on when the car page opens.
 - **Adapter** chooses between the OBDLink CX and the MHD Wi-Fi adapter. The B48 works only with the CX. For the MHD, plug it in, switch the ignition on and join its Wi-Fi (the name starts with MHD) in Android's settings. If Android says the network has no internet, choose to stay connected. Close the MHD app first.
 - **Units** sets speed (km/h or mph), temperature (°C or °F), pressure (bar or psi) and fuel use (l/100 km, or miles per US or UK gallon). Trip distance and wind follow the speed. With mph, the acceleration time is 0–60 mph instead of 0–100 km/h.
@@ -128,7 +128,7 @@ The warning fills the screen at 130 °C. It can appear again only after the oil 
 
 ## 8. Low fuel
 
-A red bar tells you when the fuel is low, on any page with gauges. Tap it to close it. It comes back only after you have filled up, or when you connect again. The limit is 25 % for the G20 and 15 % for the Z4. The fuel gauge runs from E to F and turns red below the same limit.
+A red bar (yellow in the Red theme) tells you when the fuel is low, on any page with gauges. Tap it to close it. It comes back only after you have filled up, or when you connect again. The limit is 25 % for the G20 and 15 % for the Z4. The fuel gauge runs from E to F and turns the same colour below the same limit.
 
 ## On a phone
 

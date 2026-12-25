@@ -42,16 +42,17 @@ enum class Backdrop { WEAVE, STRIPES, HONEYCOMB, CHEQUERED, FORGED }
 /**
  * The looks of the app. The names of the entries are saved, so they must stay the same. [main] is for readings and chosen things,
  * [second] for cold readings and edges. The page is made of [light] and [dark], and [tint] colours the panels a little.
- * Red is the same in all of them, because it is only for warnings.
+ * [alert] is only for warnings: red, and yellow in the red theme.
  */
-enum class Theme(val title: String, val main: Color, val second: Color, val light: Color, val dark: Color, val backdrop: Backdrop, private val tint: Color? = null, val rainbow: Boolean = false) {
+enum class Theme(val title: String, val main: Color, val second: Color, val light: Color, val dark: Color, val backdrop: Backdrop, private val tint: Color? = null, val rainbow: Boolean = false,
+    val alert: Color = Color(0xFFFF3B52), val alertZone: Color = Color(0xFF6E1B28)) {
     RACE("Race", Color(0xFFFCEE0A), Color(0xFF00E5FF), Color(0xFF202024), Color(0xFF0C0C0E), Backdrop.WEAVE),
     ORANGE("Orange", Color(0xFFFF9A1A), Color(0xFF4FD8FF), Color(0xFF2A1B0E), Color(0xFF130D08), Backdrop.STRIPES, Color(0xFFFF9A1A)),
     GREEN("Green", Color(0xFF4BE66A), Color(0xFF6FC8FF), Color(0xFF1B3A24), Color(0xFF07130B), Backdrop.HONEYCOMB, Color(0xFF4BE66A)),
-    BLUE("Blue", Color(0xFF4DA3FF), Color(0xFFD6F1FF), Color(0xFF16294A), Color(0xFF080E1A), Backdrop.WEAVE, Color(0xFF4DA3FF)),
-    PURPLE("Purple", Color(0xFFBE86FF), Color(0xFF6FE3FF), Color(0xFF2B1D42), Color(0xFF100A1A), Backdrop.HONEYCOMB, Color(0xFFBE86FF)),
+    RED("Red", Color(0xFFFF5A55), Color(0xFF9ADCFF), Color(0xFF451A1C), Color(0xFF160809), Backdrop.HONEYCOMB, Color(0xFFFF5A55), alert = Color(0xFFFFE014), alertZone = Color(0xFF6B5E0C)),
+    PURPLE("Purple", Color(0xFFBE86FF), Color(0xFF6FE3FF), Color(0xFF2C1A4A), Color(0xFF0F091B), Backdrop.WEAVE, Color(0xFFBE86FF)),
     MONO("Black and white", Color(0xFFF4F4F4), Color(0xFF7CC8F0), Color(0xFF242424), Color(0xFF050505), Backdrop.CHEQUERED),
-    FORGED("Forged carbon", Color(0xFFE0B568), Color(0xFF9AD4E6), Color(0xFF38383C), Color(0xFF0D0D0F), Backdrop.FORGED),
+    FORGED("Forged carbon", Color(0xFF4DA3FF), Color(0xFFD6F1FF), Color(0xFF263B5C), Color(0xFF090D14), Backdrop.FORGED, Color(0xFF4DA3FF)),
     RAINBOW("Rainbow", Color(0xFFFF7AC8), Color(0xFF5CE1FF), Color(0xFF232329), Color(0xFF0B0B0F), Backdrop.WEAVE, rainbow = true);
 
     val face = mix(Color(0xFF0A0A0C), 0.035f)
@@ -62,12 +63,12 @@ enum class Theme(val title: String, val main: Color, val second: Color, val ligh
     private fun mix(color: Color, share: Float) = if (tint == null) color else lerp(color, tint, share)
 
     companion object {
-        /** The theme saved under [name], or the original one. */
-        fun named(name: String?) = entries.firstOrNull { it.name == name } ?: RACE
+        /** The theme saved under [name], or the original one. What was Blue for a while is Purple now. */
+        fun named(name: String?) = entries.firstOrNull { it.name == name } ?: if (name == "BLUE") PURPLE else RACE
     }
 }
 
-/** From the start of a scale to its end. No red, which is only for warnings. */
+/** From the start of a scale to its end. No red, which is for warnings. */
 private val RAINBOW = listOf(Color(0xFFFF6FB5), Color(0xFFFFA63D), Color(0xFFFFE93D), Color(0xFF52E86B), Color(0xFF35D6FF), Color(0xFF6E92FF), Color(0xFFC07BFF))
 
 /** The rainbow along the scale of a dial, in the 400x400 space of the dials. It changes ends in the opening at the bottom. */

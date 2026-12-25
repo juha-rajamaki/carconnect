@@ -132,7 +132,7 @@ fun ConnectScreen(modifier: Modifier, engine: Engine, car: Car, adapter: Adapter
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Title(
                 if (connected) "${engine.car} connected" else state.problem ?: "Connecting to your ${engine.car}", if (compact) 26 else if (state.problem != null) 36 else 68,
-                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, if (connected) Z4.Main else if (state.failed) Z4.Red else Z4.White, lines = 2,
+                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, if (connected) Z4.Main else if (state.failed) Z4.Alert else Z4.White, lines = 2,
             )
             GearButton(if (compact) 48.dp else 72.dp, onSettings)
         }
@@ -141,7 +141,7 @@ fun ConnectScreen(modifier: Modifier, engine: Engine, car: Car, adapter: Adapter
             steps.forEachIndexed { i, (name, result) ->
                 val (text, color) = when {
                     state.step > i -> result to Z4.Main
-                    state.step == i && state.failed -> "Not connected" to Z4.Red
+                    state.step == i && state.failed -> "Not connected" to Z4.Alert
                     state.step == i -> "Connecting" to Z4.Second
                     else -> "Waiting" to Z4.Grey
                 }
@@ -261,7 +261,7 @@ fun AlertScreen(now: Readings, onDismiss: () -> Unit) {
             val text = units.text(now[Channel.OIL], "°C", 0) + "°"
             val size = if (compact) 190 else 290
             Box {
-                Title(text, size, Modifier.padding(start = if (compact) 6.dp else 10.dp, top = if (compact) 5.dp else 7.dp).semantics { contentDescription = "" }, Z4.Red)
+                Title(text, size, Modifier.padding(start = if (compact) 6.dp else 10.dp, top = if (compact) 5.dp else 7.dp).semantics { contentDescription = "" }, Theme.RACE.alert)
                 Title(text, size, color = Z4.Ground)
             }
             Column(Modifier.width(if (compact) 370.dp else 430.dp), Arrangement.spacedBy(if (compact) 10.dp else 22.dp)) {

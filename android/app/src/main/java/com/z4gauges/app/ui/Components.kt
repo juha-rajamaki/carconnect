@@ -219,7 +219,7 @@ fun SideTabs(current: Screen, open: (Screen) -> Unit) =
 fun SlantBar(fraction: Float, color: Color, modifier: Modifier, step: Dp = 16.dp, gap: Dp = 4.dp, redFrom: Float? = null) =
     Canvas(modifier) {
         drawRect(Z4.Track)
-        if (redFrom != null) drawRect(Z4.RedZone, Offset(size.width * redFrom, 0f))
+        if (redFrom != null) drawRect(Z4.AlertZone, Offset(size.width * redFrom, 0f))
         drawRect(barPaint(color), size = Size(size.width * fraction.coerceIn(0f, 1f), size.height))
         clipRect {
             val lean = size.height * 0.36f
@@ -293,11 +293,11 @@ fun Gauge(
             drawPath(path, Z4.Track, style = Stroke(28f))
             if (redFrom != null) {
                 facets(path, segments, redFrom, 1f)
-                drawPath(path, Z4.RedZone, style = Stroke(28f))
+                drawPath(path, Z4.AlertZone, style = Stroke(28f))
             }
             if (lowTo != null) {
                 facets(path, segments, 0f, lowTo)
-                drawPath(path, Z4.RedZone, style = Stroke(28f))
+                drawPath(path, Z4.AlertZone, style = Stroke(28f))
             }
             if (fraction > 0f) {
                 facets(path, segments, 0f, fraction)
@@ -322,7 +322,7 @@ fun Gauge(
         }
         Column(Modifier.offset(y = if (digital && (second != null || sign != null)) (-20 * k).dp else if (foot) (-6 * k).dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (small) Label(label, 16, Modifier.width(side * 0.58f), align = TextAlign.Center, lines = 2) else Label(label, (21 * k).toInt().coerceAtLeast(if (side < 250.dp) 16 else 20))
-            Title(text, textSize, color = if (digital && color == Z4.Red) Z4.Red else Z4.White)
+            Title(text, textSize, color = if (digital && color == Z4.Alert) Z4.Alert else Z4.White)
             if (unit.isNotEmpty()) UnitText(unit, if (small) 14 else (19 * k).toInt().coerceAtLeast(18))
         }
         if (sign != null) Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = side * if (foot) 0.17f else 0.1f).size(side * 0.11f)) { sign(color) }
@@ -353,7 +353,7 @@ fun EnergyGauge(live: Live, side: Dp, foot: Boolean) {
             brackets()
             fun arc(from: Float, to: Float, color: Color, width: Float = 28f, alpha: Float = 1f) { facets(path, 20, from, to); drawPath(path, dialPaint(color), alpha, Stroke(width)) }
             arc(0f, 0.5f, Z4.Track); arc(0.5f, 1f, Z4.Track)
-            arc(0f, live.lowFuel / 200f, Z4.RedZone)
+            arc(0f, live.lowFuel / 200f, Z4.AlertZone)
             val f = (fuel ?: 0f).coerceIn(0f, 100f) / 200f
             val c = (charge ?: 0f).coerceIn(0f, 100f) / 200f
             if (f > 0f) { arc(0f, f, fuelColor, 48f, 0.17f); arc(0f, f, fuelColor) }
@@ -364,7 +364,7 @@ fun EnergyGauge(live: Live, side: Dp, foot: Boolean) {
             for ((value, color, isFuel) in listOf(Triple(fuel, fuelColor, true), Triple(charge, chargeColor, false))) {
                 Row(horizontalArrangement = Arrangement.spacedBy((12 * k).dp), verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.size((50 * k).dp)) { if (isFuel) pump(color) else bolt(color) }
-                    Title(Metric.HYBRID.text(value), (76 * k).toInt(), color = if (color == Z4.Red) Z4.Red else Z4.White)
+                    Title(Metric.HYBRID.text(value), (76 * k).toInt(), color = if (color == Z4.Alert) Z4.Alert else Z4.White)
                     UnitText("%", (32 * k).toInt().coerceAtLeast(12))
                 }
             }
@@ -380,7 +380,7 @@ fun EnergyGauge(live: Live, side: Dp, foot: Boolean) {
 fun StatusFoot(oil: Float?, problem: String?, side: Dp, lowFuel: Boolean = false) {
     val state = if (problem == null) oil?.let { OilState.of(it) } else null
     val fuel = lowFuel && problem == null && (state == null || state == OilState.READY)
-    val fill = if (fuel) Z4.Red else when (state) { null -> Z4.Grey; OilState.HOT -> Z4.Red; OilState.COLD -> Z4.Second; else -> Z4.Main }
+    val fill = if (fuel) Z4.Alert else when (state) { null -> Z4.Grey; OilState.HOT -> Z4.Alert; OilState.COLD -> Z4.Second; else -> Z4.Main }
     val text = problem ?: if (fuel) "Low fuel" else state?.message?.replace(", ", ",\n") ?: "No oil temperature yet"
     val top = if (problem == null) 340f else 300f
     val k = side.value / 400f
