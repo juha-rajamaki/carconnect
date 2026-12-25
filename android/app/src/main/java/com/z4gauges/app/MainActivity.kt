@@ -18,10 +18,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -37,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -161,9 +162,7 @@ private fun Screens(vm: GaugeViewModel) {
     val report = vm.report
     val step = vm.editor.step
     val live = if (step != null && !vm.opened) remember(vm.weather.now, vm.weather.note) { vm.empty() } else if (vm.screen == Screen.TRACK) vm.live else vm.calm
-    val safe = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)
-    // On a phone the page buttons are on the right. They may go around the camera hole, so that the margins are the same on both sides.
-    val gauges = if (LocalCompact.current) Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Left + WindowInsetsSides.Vertical)) else safe
+    val safe = Modifier.fillMaxSize().then(if (smallHole()) Modifier else Modifier.windowInsetsPadding(WindowInsets.displayCutout))
     CompositionLocalProvider(LocalExtras provides extras, LocalUnits provides vm.units, LocalCar provides vm.shownCar) { when {
         vm.screen == Screen.ENGINE -> EngineScreen(safe, onSettings = vm::openSettings, onConnect = { vm.choose(it); connectCar() })
         // The oil alert and the car check report come before settings and the connection screen.
@@ -181,13 +180,24 @@ private fun Screens(vm: GaugeViewModel) {
         step == EditStep.Grids -> GridScreen(vm.editor, safe)
         step != null || vm.screen != Screen.DATA -> GaugeScreen(
             live, when (vm.editor.page) { Page.DAILY -> Screen.DAILY; Page.SPORT -> Screen.SPORT; Page.TRACK -> Screen.TRACK },
-            vm.editor, vm.sourceName, vm.connection.problem, gauges, vm::resetPeaks, vm::open,
+            vm.editor, vm.sourceName, vm.connection.problem, safe, vm::resetPeaks, vm::open,
         )
-        vm.simulated -> DataScreen(live, gauges, "Test alert", vm::testAlert, vm::open)
-        else -> DataScreen(live, gauges, if (vm.checking) "Checking" else "Car check", vm::askCheck, vm::open)
+        vm.simulated -> DataScreen(live, safe, "Test alert", vm::testAlert, vm::open)
+        else -> DataScreen(live, safe, if (vm.checking) "Checking" else "Car check", vm::askCheck, vm::open)
     }
         val inGauges = vm.screen != Screen.ENGINE && vm.screen != Screen.SETTINGS && vm.screen != Screen.CONNECT
         if (vm.fuelAlert && inGauges && !vm.alert && report == null && live != null) FuelBanner(live.now.fuelLevel, safe.wrapContentHeight(Alignment.Top), vm::dismissFuel)
+    }
+}
+
+/** True on a phone whose camera hole is so small that the pages can go around it and use the whole screen. A wide notch would hide text. */
+@Composable
+private fun smallHole(): Boolean {
+    val view = LocalView.current
+    // Read here, so that this is checked again when the phone is turned.
+    val insets = WindowInsets.displayCutout.asPaddingValues()
+    return LocalCompact.current && remember(insets.calculateLeftPadding(LayoutDirection.Ltr), insets.calculateRightPadding(LayoutDirection.Ltr), view) {
+        view.rootWindowInsets?.displayCutout?.boundingRects.orEmpty().all { it.height() < view.rootView.height * 0.2f }
     }
 }
 
