@@ -34,6 +34,15 @@ class DashboardTest {
         assertEquals("saved by an older version", Dashboard("A", all, g), Dashboards.load("0\n${all.joinToString(",") { it.name }}\tA", t).current)
     }
 
+    @Test fun theFourLargeDialsDoNotTouch() {
+        // The space for the gauges on a phone and on a tablet.
+        for ((w, h) in listOf(780f to 388f, 1292f to 585f, 1292f to 640f)) {
+            val dials = Grid.FOUR.cells.map { Triple((it.x + it.w / 2) * w / 12, (it.y + it.h / 2) * h / 12, minOf(it.w * w, it.h * h) / 12) }
+            for (i in dials.indices) for (j in 0 until i) assertTrue("$w $i $j", kotlin.math.hypot(dials[i].first - dials[j].first, dials[i].second - dials[j].second) >= dials[i].third)
+            assertTrue("larger than two rows", dials[0].third > h / 2)
+        }
+    }
+
     @Test fun gridsKeepTheirPlacesInsideAndApart() {
         for (g in Grid.entries) for (phone in listOf(true, false)) {
             val cells = g.shown(phone)
@@ -41,7 +50,7 @@ class DashboardTest {
             for ((slot, a) in cells) {
                 assertTrue("$g $a", a.x >= 0 && a.y >= 0 && a.x + a.w <= 12.001f && a.y + a.h <= 12.001f)
                 assertEquals("$g $slot: small on a phone too", g.cells[slot].place, a.place)
-                for ((other, b) in cells) if (other > slot && !(a.place == Place.MAIN && b.place == Place.DIAL && g.title.startsWith("Triple"))) assertTrue(
+                for ((other, b) in cells) if (other > slot && g != Grid.FOUR && !(a.place == Place.MAIN && b.place == Place.DIAL && g.title.startsWith("Triple"))) assertTrue(
                     "$g $slot $other", a.x + a.w <= b.x + 0.001f || b.x + b.w <= a.x + 0.001f || a.y + a.h <= b.y + 0.001f || b.y + b.h <= a.y + 0.001f,
                 )
             }

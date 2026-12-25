@@ -26,7 +26,7 @@ You can also try the app without a car, using a simulated drive.
 
 It also has:
 
-- twelve grid templates, including a triple gauge, with gauges you can swap, and your own dashboards saved by name
+- sixteen grid templates, including a triple gauge, with gauges you can swap, and your own dashboards saved by name
 - gear and hybrid battery gauges for the G20 (not tested on a car yet)
 - buttons for Spotify or whatever else plays on the same device
 - metric, US and UK units

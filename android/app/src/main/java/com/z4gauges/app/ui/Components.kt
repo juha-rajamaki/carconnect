@@ -267,7 +267,7 @@ fun Gauge(
             }
         }
         Column(Modifier.offset(y = if (foot) (-6 * k).dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (small) Label(label, 16, Modifier.width(side * 0.58f), align = TextAlign.Center, lines = 2) else Label(label, (21 * k).toInt().coerceAtLeast(20))
+            if (small) Label(label, 16, Modifier.width(side * 0.58f), align = TextAlign.Center, lines = 2) else Label(label, (21 * k).toInt().coerceAtLeast(if (side < 250.dp) 16 else 20))
             Title(text, textSize)
             if (unit.isNotEmpty()) UnitText(unit, if (small) 14 else (19 * k).toInt().coerceAtLeast(18))
         }

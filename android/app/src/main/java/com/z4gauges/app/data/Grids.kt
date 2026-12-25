@@ -12,6 +12,10 @@ private fun cell(place: Place, x: Number, y: Number, w: Number, h: Number) = Cel
 private fun row(place: Place, count: Int, y: Number, h: Number, x: Float = 0f) =
     List(count) { cell(place, x + it * (12f - x) / count, y, (12f - x) / count, h) }
 
+/** A triple gauge above [count] dials. The middles of the outer dials are [apart] columns from the big one, which depends on the shape of the screen. */
+private fun tripleOver(count: Int, apart: Float) =
+    listOf(cell(Place.MAIN, 4, 0, 4, 7.2f), cell(Place.DIAL, 4.6f - apart, 0.85f, 2.8f, 5.5f), cell(Place.DIAL, 4.6f + apart, 0.85f, 2.8f, 5.5f)) + row(Place.DIAL, count, 7.2f, 4.8f)
+
 /**
  * The templates for a page: where its gauges are. The order of [cells] is the order of a dashboard's gauges,
  * the most important first. The names of the entries are saved, so they must stay the same.
@@ -26,6 +30,9 @@ enum class Grid(val title: String, val cells: List<Cell>, private val phoneCells
         cell(Place.MAIN, 3, 0, 6, 12),
         cell(Place.DIAL, 0, 0, 3, 6), cell(Place.DIAL, 9, 0, 3, 6), cell(Place.DIAL, 0, 6, 3, 6), cell(Place.DIAL, 9, 6, 3, 6),
     )),
+    /** Up and down by turns, so that the dials are larger than in two rows of two. Only their empty corners overlap. */
+    FOUR("Four dials", List(4) { cell(Place.DIAL, it * 2.8f, if (it % 2 == 0) 0 else 4.76f, 3.6f, 7.24f) }),
+    SIX_DIALS("Six dials", row(Place.DIAL, 3, 0, 6) + row(Place.DIAL, 3, 6, 6)),
     TRACK(
         "Rev bar",
         row(Place.DIAL, 3, 0, 10).mapIndexed { i, c -> if (i == 1) c.copy(place = Place.NUMBER) else c } + row(Place.SMALL, 5, 10, 2),
@@ -38,6 +45,8 @@ enum class Grid(val title: String, val cells: List<Cell>, private val phoneCells
     TRIPLE_FOUR("Triple and four", listOf(
         cell(Place.MAIN, 3, 0, 6, 9.5f), cell(Place.DIAL, 0.5f, 0, 3.63f, 9.5f), cell(Place.DIAL, 7.87f, 0, 3.63f, 9.5f),
     ) + row(Place.SMALL, 4, 9.5f, 2.5f)),
+    TRIPLE_DIALS("Triple + 4 dials", tripleOver(4, 2.54f), tripleOver(4, 2.8f)),
+    TRIPLE_THREE("Triple + 3 dials", tripleOver(3, 2.54f), tripleOver(3, 2.8f)),
     SIDE("Side dial", listOf(cell(Place.MAIN, 0, 0, 6, 12)) + row(Place.TILE, 2, 0, 6, x = 6f) + row(Place.TILE, 2, 6, 6, x = 6f)),
     SEVEN("Dial and six", listOf(cell(Place.MAIN, 3, 0, 6, 12)) + listOf(0, 4, 8).flatMap { y -> listOf(0, 9).map { x -> cell(Place.TILE, x, y, 3, 4) } }),
     TWIN("Twin dials", listOf(cell(Place.MAIN, 0, 0, 6, 9.5f), cell(Place.DIAL, 6, 0, 6, 9.5f)) + row(Place.SMALL, 4, 9.5f, 2.5f)),

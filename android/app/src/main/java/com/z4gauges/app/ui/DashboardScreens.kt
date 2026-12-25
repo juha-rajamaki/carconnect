@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -124,15 +125,16 @@ fun GridScreen(editor: DashboardEditor, modifier: Modifier) {
     val gap = if (compact) 10.dp else 16.dp
     Page(modifier, "Choose a grid", { PageButton("Cancel") { editor.back() } }) {
         Column(Modifier.fillMaxSize().selectableGroup(), Arrangement.spacedBy(gap)) {
-            Grid.entries.chunked(6).forEach { row ->
+            val columns = 6
+            Grid.entries.chunked(columns).forEach { row ->
                 Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(gap)) {
                     row.forEach { grid ->
                         val on = grid == editor.shown.grid
                         val shape = CutShape(if (compact) 14.dp else 20.dp)
                         Column(
                             Modifier.weight(1f).fillMaxHeight().clip(shape).background(Z4.Face).border(if (on) 4.dp else 2.dp, if (on) Z4.Yellow else Z4.Line, shape)
-                                .selectable(on, role = Role.RadioButton) { editor.use(grid) }.padding(if (compact) 12.dp else 18.dp),
-                            Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
+                                .selectable(on, role = Role.RadioButton) { editor.use(grid) }.padding(if (compact) 10.dp else 18.dp),
+                            Arrangement.spacedBy(if (compact) 5.dp else 12.dp),
                         ) {
                             Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
                                 GridPicture(grid, if (on) Z4.Yellow else Z4.Grey)
@@ -140,6 +142,7 @@ fun GridScreen(editor: DashboardEditor, modifier: Modifier) {
                             Title(grid.title, if (compact) 14 else 20, color = if (on) Z4.Yellow else Z4.White)
                         }
                     }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

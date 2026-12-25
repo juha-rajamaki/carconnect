@@ -60,10 +60,13 @@ This works the same way on Daily, Sport and Track. Each has its own grid, gauges
 |---|---|
 | **Centre dial** | A big gauge in the middle and four tiles. The original of Daily |
 | **Five dials** | A big gauge in the middle and two small ones on both sides |
+| **Four dials** | Four large gauges, up and down by turns |
+| **Six dials** | Six gauges in two rows |
 | **Rev bar and six** | Rev bar and six gauges below it. The original of Track |
 | **Rev bar** | Rev bar, two gauges, a large number and five small ones |
 | **Triple gauge** | A big gauge with a smaller one attached on both sides |
 | **Triple and four** | The same with four small places below. The original of Sport |
+| **Triple + 4 dials**, **Triple + 3 dials** | A triple gauge with four or three small dials below |
 | **Side dial** | A big gauge on the left and four tiles |
 | **Dial and six** | A big gauge in the middle and six tiles |
 | **Twin dials** | Two gauges and four small places |
